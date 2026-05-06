@@ -28,12 +28,12 @@
 
 ## M2: API 키 + 설정 시스템
 
-- 🟡 electron-store 통합
-- 🟡 safeStorage로 API 키 암호화
-- 🟡 S0 온보딩 화면
-- 🟡 S7 설정 화면 (API 탭)
-- 🟡 Gemini SDK 설치 + 키 검증 호출
-- 🟡 출력 폴더 선택
+- 🔴 electron-store 통합
+- 🔴 safeStorage로 API 키 암호화
+- 🔴 S0 온보딩 화면
+- 🔴 S7 설정 화면 (API 탭)
+- 🔴 Gemini SDK 설치 + 키 검증 호출
+- 🔴 출력 폴더 선택
 
 **완료 조건**: 첫 실행 시 키 입력, 재실행 시 자동 로드
 
@@ -41,14 +41,14 @@
 
 ## M3: ffmpeg 모듈
 
-- 🟡 `ffmpeg-static` + `fluent-ffmpeg` 통합
-- 🟡 `compressForAnalysis(input, output)` 함수
-- 🟡 `cutSegment(input, start, end, output)` 함수
-- 🟡 `concatClips(clips[], output)` 함수
-- 🟡 `convertToVertical(input, output)` 함수
-- 🟡 `burnSubtitles(input, ass, output)` 함수
-- 🟡 진행률 콜백 처리
-- 🟡 단위 검증 (테스트 영상으로)
+- 🔴 `ffmpeg-static` + `fluent-ffmpeg` 통합
+- 🔴 `compressForAnalysis(input, output)` 함수
+- 🔴 `cutSegment(input, start, end, output)` 함수
+- 🔴 `concatClips(clips[], output)` 함수
+- 🔴 `convertToVertical(input, output)` 함수
+- 🔴 `burnSubtitles(input, ass, output)` 함수
+- 🔴 진행률 콜백 처리
+- 🔴 단위 검증 (테스트 영상으로)
 
 **완료 조건**: 모든 함수가 독립적으로 동작
 
@@ -56,13 +56,13 @@
 
 ## M4: Gemini 분석 모듈
 
-- 🟡 Gemini File API 영상 업로드
-- 🟡 처리 완료 폴링
-- 🟡 `responseSchema`로 JSON 강제
-- 🟡 zod 스키마 검증
-- 🟡 시간축 변환 (출력 영상 기준)
-- 🟡 임시 파일 자동 정리
-- 🟡 검증 실패 시 1회 재시도
+- 🔴 Gemini File API 영상 업로드
+- 🔴 처리 완료 폴링
+- 🔴 `responseSchema`로 JSON 강제
+- 🔴 zod 스키마 검증
+- 🔴 시간축 변환 (출력 영상 기준)
+- 🔴 임시 파일 자동 정리
+- 🔴 검증 실패 시 1회 재시도
 
 **완료 조건**: 테스트 영상 → 유효한 AnalysisResult JSON
 

@@ -28,6 +28,42 @@
 
 ## 예시 항목 (이 위로 새 작업 추가)
 
+## 2026-05-06 - 세션 핸드오버 노트 (worktree 재접속용)
+- 상태: M1 완료, M2/M3/M4 시작 직전
+- 마일스톤: Phase 2 진입
+- git 상태:
+  - main 브랜치, 2개 커밋
+    - `bd69d7d` M1 완료
+    - `10c3e1e` chore: gitignore tsbuildinfo
+  - 작업 디렉터리 깨끗
+- 다음 액션 (재접속 후):
+  1. 새 세션은 git 감지된 상태 → `isolation: worktree` 사용 가능
+  2. `package.json`에 M2/M3/M4용 deps 이미 설치 완료:
+     - dependencies: @google/genai, electron-store, ffmpeg-static, fluent-ffmpeg, react-router-dom, zod
+     - devDependencies: @types/fluent-ffmpeg
+  3. 3개 에이전트 worktree + 백그라운드 동시 발사:
+     - **electron-architect** → M2 (API 키 + 설정 + S0/S7 화면)
+     - **video-engineer** → M3 (ffmpeg 5개 함수 + 진행률 + 검증)
+     - **gemini-engineer** → M4 (Gemini 분석 모듈 + zod + 시간축)
+  4. 각 에이전트 완료 통지 받으면 브랜치 머지 + 통합 검증
+  5. M2/M3/M4 끝나면 Phase 3 (M5/M8 병렬)
+- 에이전트 프롬프트 핵심:
+  - 각자 worktree에서 npm install 먼저
+  - package.json 절대 수정 금지 (deps 부족 시 ADDITIONAL_DEPS_REQUESTED로 보고만)
+  - 파일 소유권 분리 (각 에이전트 영역 위반 금지)
+  - 끝나면 본인 브랜치에 commit + 결과 보고
+- Phase 1 검증 결과:
+  - npm run typecheck ✓
+  - npm run build ✓
+  - npm run dev (Electron 창 + ping 동작) ✓ (사용자 직접 확인)
+  - npm run package:mac (DMG arm64+x64) ✓
+- 미해결 / 보류:
+  - macOS code signing 미적용 (본인용이라 OK, 추후 필요 시 ADR 추가)
+  - zustand 설치 보류 (M5/M6에서 도입 예정)
+  - IPCMap 패턴(G-401) 도입 보류 (M2 시작 시 결정)
+
+
+
 ## 2026-05-06 - M1 프로젝트 셋업
 - 상태: 완료
 - 시작: 2026-05-06
