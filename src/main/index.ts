@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { IpcResponse, PingResult } from '@shared/types';
 import { registerSettingsHandlers } from './ipc/settings';
 import { registerProjectsHandlers } from './ipc/projects';
+import { registerAnalysisHandlers } from './ipc/analysis';
 
 const isDev = !app.isPackaged;
 
@@ -64,6 +65,8 @@ app
     registerIpcHandlers();
     // settings 핸들러는 safeStorage 사용 → whenReady 이후 등록 (G-007)
     registerSettingsHandlers();
+    // analysis 파이프라인은 settings/projects 둘 다 의존 → 마지막에 등록
+    registerAnalysisHandlers();
     createWindow();
 
     app.on('activate', () => {

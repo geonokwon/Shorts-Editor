@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { IpcResponse } from '@shared/types';
 import type { IpcChannel, IpcArgs, IpcResult, SettingsApi } from '@shared/settings';
 import type {
@@ -7,6 +7,16 @@ import type {
   ProjectsChannel,
   ProjectsResult,
 } from '@shared/projects';
+import {
+  ANALYSIS_EVENT,
+  type AnalysisApi,
+  type AnalysisArgs,
+  type AnalysisChannel,
+  type AnalysisCompleteEvent,
+  type AnalysisErrorEvent,
+  type AnalysisProgressEvent,
+  type AnalysisResultOf,
+} from '@shared/analysis-ipc';
 
 function invoke<K extends IpcChannel>(
   channel: K,
@@ -22,6 +32,24 @@ function invokeProjects<K extends ProjectsChannel>(
   return ipcRenderer.invoke(channel, ...args) as Promise<
     IpcResponse<ProjectsResult<K>>
   >;
+}
+
+function invokeAnalysis<K extends AnalysisChannel>(
+  channel: K,
+  ...args: AnalysisArgs<K>
+): Promise<IpcResponse<AnalysisResultOf<K>>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<
+    IpcResponse<AnalysisResultOf<K>>
+  >;
+}
+
+/** event 채널 구독 헬퍼. unsubscribe 함수 반환. */
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const listener = (_e: IpcRendererEvent, payload: T): void => cb(payload);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
 }
 
 const settings: SettingsApi = {
@@ -46,12 +74,23 @@ const projects: ProjectsApi = {
     invokeProjects('projects:restoreHistory', id, filename),
 };
 
+const analysis: AnalysisApi = {
+  start: (input) => invokeAnalysis('analysis:start', input),
+  cancel: (input) => invokeAnalysis('analysis:cancel', input),
+  onProgress: (cb) =>
+    subscribe<AnalysisProgressEvent>(ANALYSIS_EVENT.progress, cb),
+  onComplete: (cb) =>
+    subscribe<AnalysisCompleteEvent>(ANALYSIS_EVENT.complete, cb),
+  onError: (cb) => subscribe<AnalysisErrorEvent>(ANALYSIS_EVENT.error, cb),
+};
+
 const api = {
   app: {
     ping: () => invoke('app:ping'),
   },
   settings,
   projects,
+  analysis,
 };
 
 

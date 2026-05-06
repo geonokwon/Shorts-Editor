@@ -26,6 +26,57 @@
 
 ---
 
+## 2026-05-06 - M6 분석 파이프라인 IPC 백엔드
+- 상태: 완료
+- 시작: 2026-05-06
+- 종료: 2026-05-06
+- 마일스톤: M6 (백엔드만 — S1/S2 UI는 frontend-engineer 담당)
+- worktree: `.claude/worktrees/agent-a94a1b00b0765486d` (브랜치 `feature/analysis-ipc`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/shared/analysis-ipc.ts` (AnalysisIPCMap, AnalysisStage, STAGE_RANGE, AnalysisApi, 이벤트 페이로드 타입)
+    - `src/main/services/analysis-pipeline.ts` (compress→upload→analyze→validate→save 오케스트레이션)
+    - `src/main/ipc/analysis.ts` (registerAnalysisHandlers + safeSend + emitter 빌더)
+    - `scripts/verify-analysis.ts` (32개 assertion)
+    - `scripts/tsconfig.verify-analysis.json`
+    - `scripts/run-verify-analysis.mjs` (tsc emit + alias 치환 + 외부 의존 stub 작성 + 실행)
+  - 수정:
+    - `src/main/index.ts` (registerAnalysisHandlers 호출 추가, whenReady 이후)
+    - `src/preload/index.ts` (window.api.analysis.* + onProgress/onComplete/onError 구독 헬퍼)
+    - `docs/02_기술아키텍처.md` (analysis 채널 contract 정식화 — start/cancel + 3개 이벤트 + STAGE_RANGE)
+    - `harness/GOTCHAS.md` (G-901~G-905 추가)
+    - `harness/FEATURE_LIST.md` (M6 항목 2개 🟢, 진행률 41/82 → 43/82)
+- 작업 내용:
+  - 채널 contract 확정. invoke 2개(analysis:start/cancel) + send 3개(progress/complete/error).
+  - **즉시 응답 + 비동기 이벤트 패턴**: start는 `{ started: true }` 즉시 반환. 파이프라인은 백그라운드 실행. 결과는 webContents.send로 송출. (G-901)
+  - **단계별 누적 percent**: STAGE_RANGE에 가중치 박제 — compressing 0–20, uploading 20–30, processing 30–50, analyzing 50–80, validating 80–90, saving 90–100. ffmpeg progress는 단계 안에서 lower→upper로 매핑. (G-903)
+  - **inflight 락**: 동일 projectId 중복 시작 차단. cancel은 graceful — 단계 경계 검사로 정지(다음 단계 진입 시 CancelledError throw). 진행 중인 ffmpeg/Gemini 호출은 끝까지 진행. (G-904, G-905)
+  - **clampSubtitlesToOutputDuration**: G-601 안전장치. Gemini는 OUTPUT timeline subtitles 약속이지만 가끔 어김 → segments 합산 길이 초과 자막은 클램프 후 zero-length는 제거.
+  - **에러 격리**: 파이프라인은 throw 안 함. 모든 에러는 status='failed' + errorMessage 저장 + error 이벤트 송출. 메인 프로세스 보호.
+  - **destroyed sender**: safeSend()에서 isDestroyed() 검사 + try/catch. 윈도우 닫혀도 메인 안 죽음. (G-902)
+  - **deps 주입 패턴**: runAnalysis가 getApiKeyPlain/compressForAnalysis/analyzeVideo/buildAnalysisPrompt를 옵셔널 deps로 받음 → 검증 스크립트에서 stub 가능.
+  - **검증 스크립트**: 32개 assertion (clamp 4 + happy 17 + error 6 + missing key 2 + invalid status 2 + retry 3 = 34, 실제 32 — 일부 같이 묶임). M5 스타일 tsc 컴파일 + alias 치환 + 추가로 외부 의존(`./ffmpeg`, `./gemini`, `./settings`, `../prompts/builder`) stub 모듈을 .dist에 직접 작성하는 방식으로 `?raw` import 회피.
+- 검증:
+  - `npm run typecheck` ✓
+  - `npm run build` ✓ (main 38KB, preload 2.21KB, renderer 595KB)
+  - `node scripts/run-verify-analysis.mjs` 32/32 PASS
+- 새로 추가된 GOTCHAS:
+  - G-901: analysis:start는 즉시 응답, 결과는 이벤트로
+  - G-902: destroyed sender에 send하면 throw → safeSend 패턴
+  - G-903: 단계별 누적 percent 매핑 (단조 증가 보장)
+  - G-904: inflight 중복 실행 차단
+  - G-905: cancel은 graceful (즉시 abort 아님)
+- 의사결정:
+  - **cancel v1: 단계 경계 graceful**. ffmpeg/Gemini abort handle 노출은 추후 사용자 요구 시 추가.
+  - **subtitle 시간축**: M4 프롬프트가 OUTPUT timeline 강제하므로 변환 X. 단 안전장치로 totalOutputDuration 초과분 클램프.
+  - **deps 주입**: 의존 모듈을 옵셔널 인자로 받는 패턴. 프로덕션 코드에서는 안 쓰임. 검증/테스트 전용.
+- 다음 단계:
+  - frontend-engineer: S1(드롭존+옵션) → analysis:start 호출, S2(진행 화면) → onProgress/onComplete/onError 구독
+  - M9 처리 파이프라인은 동일 패턴 재사용 (process:start/progress/complete/error)
+- 참고:
+  - 채널 contract: `docs/02_기술아키텍처.md` 4절
+  - GOTCHAS G-901~G-905
+
 ## 2026-05-06 - M8 ASS 자막 생성
 - 상태: 완료
 - 시작: 2026-05-06
