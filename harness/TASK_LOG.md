@@ -110,6 +110,51 @@
   - 한글 자막은 ASS 폰트 명시 필요(G-302) — M8에서 폰트 번들링
   - concat demuxer는 동일 코덱·해상도 가정(G-303) — 다른 소스 합치기 시 재인코딩 분기 추가
 
+## 2026-05-06 - M4 Gemini 분석 모듈 구현
+- 상태: 완료
+- 마일스톤: M4
+- worktree: `.claude/worktrees/m4-gemini` (브랜치 `feature/m4-gemini`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/shared/analysis.ts` (zod 스키마 + 추론 타입 + ShortsOptions)
+    - `src/main/services/gemini.ts` (analyzeVideo + responseSchema 조립)
+    - `src/main/utils/time.ts` (시간 함수 5종 + fixKoreanSpacing)
+    - `src/main/prompts/builder.ts` (3단 레이어 조립)
+    - `src/main/prompts/md-modules.d.ts` (`*.md?raw` 타입 선언)
+    - `src/main/prompts/core/universal.md`
+    - `src/main/prompts/output/format.md`
+    - `src/main/prompts/brand/{identity,tone,hook,structure,visual,examples}.md` (placeholder)
+    - `src/main/prompts/brand/tone-{funny,serious,emotional,informative}.md` (placeholder)
+    - `scripts/verify-gemini.ts`
+  - 수정:
+    - `tsconfig.node.json` (`scripts/**/*` 포함)
+    - `harness/FEATURE_LIST.md`
+- 작업 내용:
+  - **분리된 책임**: `gemini.ts`는 prompt를 string 인자로 받음 → builder가 `?raw`로 묶이는 것과 무관하게 verify 스크립트가 단독 실행 가능.
+  - **시간축 함수 (G-601)**: `originalToOutputTime`/`outputToOriginalTime` 양방향 + `totalOutputDuration`. 어떤 segment에도 안 들어가거나 출력 길이 초과 시 throw.
+  - **zod preprocess (G-204)**: `start`, `end` 필드는 string→number 자동 변환.
+  - **응답 후처리**: `stripMarkdownFence` (G-202) + `fixKoreanSpacing` (G-203). 파싱 전 적용.
+  - **재시도**: 첫 검증 실패 시 동일 프롬프트로 1회 재시도. 두 번 다 실패하면 양쪽 에러 메시지 함께 throw.
+  - **임시 파일 정리**: `try/finally`로 `ai.files.delete` 보장. 정리 실패는 무시 (Gemini 측 48시간 자동 만료).
+  - **폴링**: 2초 간격 × 300회 = 10분 한계 (G-201). PROCESSING/ACTIVE/FAILED 분기.
+  - **프롬프트 조립**: Vite `?raw` import로 .md 파일을 번들 시점에 string 임베딩. 사용자가 `prompt-iterator` 에이전트로 `brand/*.md` 채우면 다음 빌드부터 반영.
+- 검증:
+  - `npm install` ✓
+  - `npm run typecheck` ✓
+  - `npm run build` ✓
+  - 실제 Gemini 호출은 키 필요 → 사용자 수동 검증 단계로 분리
+- 발견한 이슈:
+  - `@google/genai`의 `responseSchema`는 string literal `'object'`를 거부함. SDK가 export한 `Type` enum (`Type.OBJECT` 등) 사용 필요. shared/analysis.ts에서 schema 객체 빼고 services로 이동.
+  - tsx에서 `?raw` import 미지원 → builder와 gemini service 분리, verify 스크립트는 builder 미경유 (자체 인라인 미니멀 프롬프트).
+- 사용자 수동 검증:
+  - `cd .claude/worktrees/m4-gemini`
+  - `GEMINI_API_KEY=AIza... npx tsx scripts/verify-gemini.ts /path/to/video.mp4`
+  - 진행 로그(uploading/processing/analyzing/validating) → 결과 JSON + zod 통과 확인
+- 다음 단계:
+  - 사용자가 `docs/07_브랜드가이드_템플릿.md` 채운 뒤 `src/main/prompts/brand/*.md` 반영 (prompt-iterator 활용)
+  - M6에서 IPC 채널로 노출 + 진행 이벤트를 렌더러로 스트림
+  - M5(프로젝트 시스템)에서 분석 결과를 analysis.json으로 저장
+
 ## 2026-05-06 - 세션 핸드오버 노트 (worktree 재접속용)
 - 상태: M1 완료, M2/M3/M4 시작 직전
 - 마일스톤: Phase 2 진입
