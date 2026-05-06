@@ -103,7 +103,7 @@ export default function S7Settings() {
             className="flex items-center gap-2 px-4 py-2 rounded-md bg-canvas-raised border border-line hover:border-accent hover:text-accent text-sm text-ink kr-tight"
           >
             <span className="text-base leading-none">←</span>
-            <span>홈으로</span>
+            <span>뒤로</span>
           </Link>
         </header>
 
