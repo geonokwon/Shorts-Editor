@@ -17,6 +17,12 @@ import {
   type AnalysisProgressEvent,
   type AnalysisResultOf,
 } from '@shared/analysis-ipc';
+import type {
+  KnowledgeApi,
+  KnowledgeArgs,
+  KnowledgeChannel,
+  KnowledgeResult,
+} from '@shared/knowledge';
 
 function invoke<K extends IpcChannel>(
   channel: K,
@@ -40,6 +46,15 @@ function invokeAnalysis<K extends AnalysisChannel>(
 ): Promise<IpcResponse<AnalysisResultOf<K>>> {
   return ipcRenderer.invoke(channel, ...args) as Promise<
     IpcResponse<AnalysisResultOf<K>>
+  >;
+}
+
+function invokeKnowledge<K extends KnowledgeChannel>(
+  channel: K,
+  ...args: KnowledgeArgs<K>
+): Promise<IpcResponse<KnowledgeResult<K>>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<
+    IpcResponse<KnowledgeResult<K>>
   >;
 }
 
@@ -84,6 +99,18 @@ const analysis: AnalysisApi = {
   onError: (cb) => subscribe<AnalysisErrorEvent>(ANALYSIS_EVENT.error, cb),
 };
 
+const knowledge: KnowledgeApi = {
+  list: () => invokeKnowledge('knowledge:list'),
+  read: (name) => invokeKnowledge('knowledge:read', name),
+  upload: (name, content) => invokeKnowledge('knowledge:upload', name, content),
+  rename: (oldName, newName) =>
+    invokeKnowledge('knowledge:rename', oldName, newName),
+  update: (name, content) => invokeKnowledge('knowledge:update', name, content),
+  delete: (name) => invokeKnowledge('knowledge:delete', name),
+  restoreDefaults: (mode) => invokeKnowledge('knowledge:restoreDefaults', mode),
+  openFolder: () => invokeKnowledge('knowledge:openFolder'),
+};
+
 const api = {
   app: {
     ping: () => invoke('app:ping'),
@@ -91,6 +118,7 @@ const api = {
   settings,
   projects,
   analysis,
+  knowledge,
 };
 
 

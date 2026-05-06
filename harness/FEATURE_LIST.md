@@ -170,6 +170,27 @@
 
 ---
 
+## 지침 관리 (Knowledge System) — Refactor
+
+> 2026-05-06: 코드 박힘 brand/*.md → userData/knowledge 사용자 관리 가능 형태로 전환.
+> Claude Projects의 "Project Knowledge" UX와 동일한 모델.
+
+- 🟢 `src/shared/knowledge.ts` — KnowledgeIPCMap, KnowledgeFile, RestoreDefaultsMode, KnowledgeApi
+- 🟢 `src/main/services/knowledge.ts` — fs CRUD + 시드 복사 + readAllKnowledgeAsPrompt
+- 🟢 `src/main/ipc/knowledge.ts` — registerKnowledgeHandlers (8개 채널)
+- 🟢 `src/main/prompts/defaults-seed.ts` — `?raw` import로 시드 메인 번들 임베드
+- 🟢 `src/main/prompts/defaults/*.md` — 시드 (V6 가이드 + 유행어 자료)
+- 🟢 `prompts/builder.ts` async 리팩터 — knowledge concat + 옵션 런타임 주입
+- 🟢 `prompts/brand/*.md` 10개 폐기
+- 🟢 main 시작 시 자동 시드 복사 (`ensureSeededOnFirstRun`, best-effort)
+- 🟢 `window.api.knowledge.*` preload 노출
+- 🟢 `scripts/verify-knowledge.ts` — 57 assertion (CRUD + 보안 + builder 통합)
+- 🟢 보안: 파일명 화이트리스트 + 1MB 크기 제한 + 원자적 쓰기
+
+**완료 조건**: 사용자가 GUI나 외부 에디터로 userData/knowledge/*.md 자유롭게 편집 → 다음 분석부터 즉시 반영
+
+---
+
 ## M11: 패키징 + 배포
 
 - 🔴 electron-builder 설정 다듬기

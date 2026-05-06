@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "outDir": ".dist-knowledge",
+    "rootDir": "..",
+    "baseUrl": "..",
+    "paths": {
+      "@shared/*": ["src/shared/*"]
+    },
+    "types": ["node"]
+  },
+  "include": [
+    "verify-knowledge.ts",
+    "../src/main/services/knowledge.ts",
+    "../src/main/prompts/builder.ts",
+    "../src/main/prompts/defaults-seed.ts",
+    "../src/shared/knowledge.ts",
+    "../src/shared/analysis.ts",
+    "../src/shared/types.ts"
+  ]
+}

@@ -4,6 +4,8 @@ import type { IpcResponse, PingResult } from '@shared/types';
 import { registerSettingsHandlers } from './ipc/settings';
 import { registerProjectsHandlers } from './ipc/projects';
 import { registerAnalysisHandlers } from './ipc/analysis';
+import { registerKnowledgeHandlers } from './ipc/knowledge';
+import { ensureSeededOnFirstRun } from './services/knowledge';
 
 const isDev = !app.isPackaged;
 
@@ -61,11 +63,19 @@ function registerIpcHandlers(): void {
 
 app
   .whenReady()
-  .then(() => {
+  .then(async () => {
     registerIpcHandlers();
     // settings 핸들러는 safeStorage 사용 → whenReady 이후 등록 (G-007)
     registerSettingsHandlers();
-    // analysis 파이프라인은 settings/projects 둘 다 의존 → 마지막에 등록
+    // knowledge: userData/knowledge 시드 복사 + CRUD 핸들러
+    // 시드 복사는 best-effort — 실패해도 앱은 떠야 함 (사용자가 수동으로 복원 가능).
+    try {
+      await ensureSeededOnFirstRun();
+    } catch (err) {
+      console.warn('지침 시드 복사 실패 (계속 진행):', err);
+    }
+    registerKnowledgeHandlers();
+    // analysis 파이프라인은 settings/projects/knowledge 모두 의존 → 마지막에 등록
     registerAnalysisHandlers();
     createWindow();
 

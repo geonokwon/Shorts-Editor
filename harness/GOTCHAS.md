@@ -481,6 +481,45 @@ ffmpeg progress 콜백은 단계 안에서만 0→100 변동하므로 반드시 
 
 ---
 
+## 지침(Knowledge) 시스템 관련 (refactor)
+
+### G-A01. tsx/tsc는 `?raw` import를 모르므로 verify 스크립트는 stub 필요
+**증상**: `verify-knowledge.ts` 직접 실행 시 `Cannot find module './core/universal.md?raw'`
+
+**원인**: `?raw` 쿼리 suffix는 Vite 전용 문법. tsc는 모듈 경로로 그대로 emit하고 Node는 그 경로를 찾지 못함.
+
+**해결**: M5 verify-projects 패턴처럼 tsc emit 후 builder.js에서 `__importDefault(require("...md?raw"))` 라인을 stub `{ default: "..." }` 로 치환. defaults-seed.js도 통째로 덮어쓰기. (`scripts/run-verify-knowledge.mjs` 참조.)
+
+### G-A02. userData/knowledge에 시드 자동 복사는 best-effort
+**증상**: 첫 실행 시 시드 복사가 실패하면 앱이 안 뜸
+
+**원인**: 디스크 권한, 잠금된 파일 등으로 `mkdir`/`writeFile`이 throw할 수 있음. 시드 복사는 사용자 경험을 위한 편의일 뿐 앱 부팅 필수 경로가 아님.
+
+**해결**: `src/main/index.ts`의 `whenReady` 안에서 `ensureSeededOnFirstRun()`을 try/catch로 감싸 실패 시 console.warn만 하고 계속 진행. 사용자는 설정 화면에서 `knowledge:restoreDefaults`로 수동 복원 가능.
+
+### G-A03. 시드 .md를 extraResources로 두지 말고 ?raw 임베드
+**증상**: production 패키징에서 `prompts/defaults/*.md`를 못 찾음
+
+**원인**: electron-vite의 main 번들은 .md를 자동 복사하지 않음. extraResources나 asar.unpacked로 처리할 수도 있지만 경로 분기가 복잡해짐.
+
+**해결**: `defaults-seed.ts`에서 `?raw` import로 .md 본문을 string으로 import → 번들 시 main/index.js 안의 string 상수로 박힘. dev/prod 동일 동작. 검증: `grep "채널 지침서 V6" out/main/index.js`. 단점은 새 시드 추가 시 ts 코드 수정 필요(시드는 거의 안 바뀌므로 OK).
+
+### G-A04. buildAnalysisPrompt가 async로 바뀜
+**증상**: `await` 안 붙이면 `Promise<string>`을 그대로 프롬프트로 보내서 `[object Promise]`가 Gemini로 감
+
+**원인**: 사용자 지침 시스템 도입(2026-05-06)으로 빌더가 `services/knowledge.readAllKnowledgeAsPrompt()`를 호출 → async가 됨.
+
+**해결**: 호출자(`analysis-pipeline.ts`)에서 반드시 `await deps.buildAnalysisPrompt(opts)`. 다른 호출처가 추가될 때마다 점검.
+
+### G-A05. 파일명 화이트리스트는 한글 포함, 확장자는 .md/.json만
+**증상**: 사용자가 `지침.txt`나 `script.exe` 업로드 시도 시 거부
+
+**원인**: 보안 — 임의 확장자 허용은 향후 OS shell에 의해 실행될 위험. 한글 채널 운영자 편의를 위해 한글 파일명은 허용.
+
+**해결**: `KNOWLEDGE_NAME_PATTERN = /^[a-zA-Z0-9가-힣 _.\-]+\.(md|json)$/`. `..`, `/`, `\` 거부. `assertSafeName`이 모든 CRUD 진입점에서 호출되도록 유지.
+
+---
+
 ## 작성 시 추가하기
 
 새 함정 발견 시:

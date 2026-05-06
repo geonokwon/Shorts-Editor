@@ -218,8 +218,8 @@ export async function runAnalysis(
       throw new Error('API 키가 설정되지 않았습니다. 설정에서 키를 입력하세요.');
     }
 
-    // 3. 프롬프트 조립
-    const prompt = deps.buildAnalysisPrompt(bundle.project.options);
+    // 3. 프롬프트 조립 (async — userData/knowledge/*.md 읽기 포함)
+    const prompt = await deps.buildAnalysisPrompt(bundle.project.options);
 
     // 4. Gemini 호출 (uploading → processing → analyzing 단계 emit은 SDK 콜백 활용)
     currentStage = 'uploading';
