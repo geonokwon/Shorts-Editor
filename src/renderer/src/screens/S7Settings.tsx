@@ -91,19 +91,22 @@ export default function S7Settings() {
       />
 
       <div className="relative z-10 mx-auto max-w-2xl space-y-8">
-        <header className="flex items-end justify-between border-b border-line-soft pb-5">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-ink-faint mono mb-1">
-              S7 / SETTINGS
-            </p>
-            <h1 className="display text-3xl text-ink">설정</h1>
+        <header className="flex items-center justify-between border-b border-line-soft pb-5">
+          <div className="flex items-center gap-4">
+            <Link
+              to="/"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-canvas-raised border border-line hover:border-accent hover:text-accent text-sm text-ink kr-tight"
+            >
+              <span className="text-base leading-none">←</span>
+              <span>홈으로</span>
+            </Link>
+            <div>
+              <p className="text-xs uppercase tracking-widest text-ink-faint mono mb-0.5">
+                S7 / SETTINGS
+              </p>
+              <h1 className="display text-2xl text-ink">설정</h1>
+            </div>
           </div>
-          <Link
-            to="/"
-            className="text-sm text-ink-soft hover:text-accent kr-tight mono"
-          >
-            ← 홈
-          </Link>
         </header>
 
         {/* API 키 */}
