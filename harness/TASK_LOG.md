@@ -155,6 +155,50 @@
   - M6에서 IPC 채널로 노출 + 진행 이벤트를 렌더러로 스트림
   - M5(프로젝트 시스템)에서 분석 결과를 analysis.json으로 저장
 
+## 2026-05-06 - M5 프로젝트 시스템 (백엔드)
+- 상태: 완료
+- 시작: 2026-05-06
+- 종료: 2026-05-06
+- 마일스톤: M5 (백엔드만 — S6 UI는 Phase 4 frontend-engineer 담당)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/shared/projects.ts` — ProjectsIPCMap (G-401), ProjectsApi 타입
+    - `src/main/services/projects.ts` — CRUD + history 스냅샷, 원자적 JSON 쓰기
+    - `src/main/ipc/projects.ts` — registerHandler 헬퍼 + 9개 채널 등록
+    - `scripts/verify-projects.ts` — 검증 스크립트 (30+ assertions)
+    - `scripts/run-verify.mjs` — tsc 컴파일 + alias 치환 + 실행 러너
+    - `scripts/tsconfig.verify.json`
+  - 수정:
+    - `src/shared/types.ts` — Project/AnalysisResult/EditDecision/HistorySnapshot zod 스키마 + 타입 추론
+    - `src/main/index.ts` — registerProjectsHandlers 호출
+    - `src/preload/index.ts` — typed invokeProjects 헬퍼 + projects 브릿지
+    - `docs/02_기술아키텍처.md` — 프로젝트 IPC 채널 목록을 'projects:*' 네임스페이스로 확정
+    - `harness/GOTCHAS.md` — G-701~G-705 추가
+    - `harness/FEATURE_LIST.md` — M2/M3/M4 🟢 갱신 (병합 반영), M5 백엔드 4/5 🟡
+- 작업 내용:
+  - 프로젝트 폴더 구조: `<userData>/projects/<uuid>/{project.json,analysis.json,edit.json,history/,temp/}` 자동 생성
+  - 원자적 JSON 쓰기(`writeJsonAtomic`): tmp 파일 → rename으로 부분 쓰기 방지 (G-701)
+  - history 스냅샷: `saveEdit`에서 직렬화 비교로 변경 시에만 생성 (G-704). 파일명은 `:`/`.` → `-` 치환 (G-705 cross-platform)
+  - 보안: id/스냅샷 파일명에 `..`/`/`/`\` 검증 (G-705)
+  - IPCMap 패턴(G-401): M2 settings.ts와 동일한 registerHandler<K> 헬퍼로 채널별 args/result 타입 추론
+  - 검증 스크립트: 30+ assert 케이스 통과 (createProject, listProjects 정렬, saveAnalysis 중복 거부, saveEdit 변경/무변경 분기, getHistory 정렬, restoreFromHistory, deleteProject 등)
+- 발견한 이슈:
+  - tsc paths(@shared/*)는 런타임에 해결 안 됨 → 검증 러너에서 emit 후 alias 치환 (외부 dep 없이)
+  - ESM에서 electron 모듈은 lazy require로 우회 (검증 스크립트가 Electron 외부 실행 가능하도록)
+  - SHORTS_PROJECTS_ROOT 환경변수로 projectsRoot 오버라이드 (테스트용; 프로덕션 영향 없음)
+- 검증:
+  - `npm run typecheck` ✓
+  - `npm run build` ✓
+  - `node scripts/run-verify.mjs` 30+ assertions 전부 ✓
+- 다음 단계:
+  - Phase 4: S6 프로젝트 목록 UI (frontend-engineer)
+  - M6/M7: edit.json 자동 저장(debounce 1초) 시 saveEdit 호출
+  - M9: 처리 완료 시 updateProjectStatus({status:'completed', outputPath})
+- 참고:
+  - IPC 채널: `docs/02_기술아키텍처.md` 4절
+  - 데이터 스키마: `docs/03_데이터스키마.md`
+  - GOTCHAS G-701~G-705
+
 ## 2026-05-06 - 세션 핸드오버 노트 (worktree 재접속용)
 - 상태: M1 완료, M2/M3/M4 시작 직전
 - 마일스톤: Phase 2 진입

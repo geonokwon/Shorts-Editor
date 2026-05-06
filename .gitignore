@@ -9,3 +9,4 @@ release/
 .vite/
 files2/
 *.tsbuildinfo
+scripts/.dist/
