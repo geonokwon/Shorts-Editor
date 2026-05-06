@@ -311,6 +311,61 @@ function originalToOutputTime(originalTime: number, segments: Segment[]): number
 
 ---
 
+## 프로젝트 시스템 관련 (M5)
+
+### G-701. JSON 부분 쓰기로 프로젝트 메타 손상
+**증상**: 디스크 가득 차거나 앱 강제 종료 후 다시 띄우면 `project.json`이 잘려서 `JSON.parse` 에러
+
+**원인**: `writeFile`은 원자적이지 않음. 쓰는 도중 죽으면 반쪽 파일이 남음
+
+**해결**: 같은 디렉터리에 `.tmp` 파일로 쓴 뒤 `rename` (POSIX rename은 atomic)
+```typescript
+const tmp = `${target}.${randomUUID()}.tmp`;
+await writeFile(tmp, json, 'utf8');
+await rename(tmp, target);
+```
+
+`src/main/services/projects.ts`의 `writeJsonAtomic`이 이 패턴.
+
+### G-702. analysis.json을 변경 가능한 것으로 착각
+**증상**: 사용자가 검토 화면에서 수정한 게 분석 원본을 덮어써서 "원본 복원"이 무의미해짐
+
+**원인**: `analysis.json`은 Gemini 응답의 **불변 사본**. `edit.json`이 작업본.
+
+**해결**:
+- `saveAnalysis`는 한 번만 호출. 두 번째 호출은 명시적으로 거부 (서비스에서 검사).
+- 사용자 편집은 항상 `saveEdit`만 호출. analysis.json 절대 안 건드림.
+- "원본 복원" = analysis.json을 edit.json으로 복사 (별도 IPC가 추후 M7에서 추가 예정).
+
+### G-703. history 폴더 ISO timestamp 파일명
+**증상**: 윈도우에서 `:` 들어간 파일명이 거부됨
+
+**원인**: ISO string은 `2026-05-06T10:30:15.123Z`처럼 콜론/마침표를 포함. 윈도우 파일시스템에서 `:`는 예약 문자.
+
+**해결**: 파일명에는 `:`/`.`을 `-`로 치환한 `edit-2026-05-06T10-30-15-123Z.json`. 표시용 timestamp는 스냅샷 JSON 안의 필드에서 다시 읽어옴.
+
+```typescript
+function isoForFilename(iso: string): string {
+  return iso.replace(/[:.]/g, '-');
+}
+```
+
+### G-704. saveEdit 무변경 호출에서도 history 쌓이는 함정
+**증상**: 자동 저장이 1초마다 호출되면 history 폴더가 폭발
+
+**원인**: 매번 스냅샷 생성하면 의미 없는 중복본 쌓임
+
+**해결**: `saveEdit` 안에서 직렬화 비교(JSON.stringify(prev) === JSON.stringify(next))로 변경 없으면 스냅샷 미생성. 반환값 `snapshotCreated`로 호출자에게 알림.
+
+### G-705. 프로젝트 ID 경로 인젝션
+**증상**: 렌더러에서 `id="../../etc/passwd"` 보내면 임의 경로 접근 가능
+
+**원인**: `path.join(root, userInput)`은 `..` 정상화로 root 밖으로 빠져나갈 수 있음
+
+**해결**: 서비스 진입점에서 id 형식 검증. `/^[a-zA-Z0-9_-]+$/`만 허용 (UUID 호환). 스냅샷 파일명도 `..`/`/`/`\` 포함 시 거부.
+
+---
+
 ## 작성 시 추가하기
 
 새 함정 발견 시:

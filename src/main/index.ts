@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import type { IpcResponse, PingResult } from '@shared/types';
+import { registerProjectsHandlers } from './ipc/projects';
 
 const isDev = !app.isPackaged;
 
@@ -52,6 +53,8 @@ function registerIpcHandlers(): void {
       };
     }
   });
+
+  registerProjectsHandlers();
 }
 
 app
