@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import type { IpcResponse, PingResult } from '@shared/types';
+import { registerSettingsHandlers } from './ipc/settings';
 
 const isDev = !app.isPackaged;
 
@@ -58,6 +59,8 @@ app
   .whenReady()
   .then(() => {
     registerIpcHandlers();
+    // settings 핸들러는 safeStorage 사용 → whenReady 이후 등록 (G-007)
+    registerSettingsHandlers();
     createWindow();
 
     app.on('activate', () => {

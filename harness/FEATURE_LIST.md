@@ -28,14 +28,16 @@
 
 ## M2: API 키 + 설정 시스템
 
-- 🔴 electron-store 통합
-- 🔴 safeStorage로 API 키 암호화
-- 🔴 S0 온보딩 화면
-- 🔴 S7 설정 화면 (API 탭)
-- 🔴 Gemini SDK 설치 + 키 검증 호출
-- 🔴 출력 폴더 선택
+- 🟢 electron-store 통합 (v10 ESM-only, dynamic import)
+- 🟢 safeStorage로 API 키 암호화 (G-007 준수)
+- 🟢 S0 온보딩 화면 (검증 → 저장 → 메인 이동)
+- 🟢 S7 설정 화면 (키 변경/삭제 + 출력 폴더 변경)
+- 🟢 Gemini SDK 설치 + 키 검증 호출 (`ai.files.list` 사용, 토큰 비용 0)
+- 🟢 출력 폴더 선택 (`dialog.showOpenDialog` modal)
+- 🟢 G-401 IPCMap 패턴 도입 (메인↔프리로드 타입 일관)
+- 🟢 react-router-dom HashRouter 라우팅 (`/`, `/onboarding`, `/settings`)
 
-**완료 조건**: 첫 실행 시 키 입력, 재실행 시 자동 로드
+**완료 조건**: 첫 실행 시 키 입력, 재실행 시 자동 로드 ✓
 
 ---
 
@@ -184,7 +186,7 @@
 |---------|------|------|
 | 사전 준비 | 🟢 1/1 | 기획 문서 완료 |
 | M1 셋업 | 🟢 7/7 | 완료 (electron-vite, ADR #008) |
-| M2 API 키 | 🔴 0/6 | |
+| M2 API 키 | 🟢 8/8 | 완료 (IPCMap 패턴 + HashRouter) |
 | M3 ffmpeg | 🔴 0/8 | |
 | M4 Gemini | 🔴 0/7 | |
 | M5 프로젝트 | 🔴 0/5 | |

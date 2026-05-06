@@ -28,6 +28,53 @@
 
 ## 예시 항목 (이 위로 새 작업 추가)
 
+## 2026-05-06 - M2 API 키 + 설정 시스템 구현
+- 상태: 완료
+- 마일스톤: M2
+- worktree: `.claude/worktrees/m2-settings` (브랜치 `feature/m2-settings`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/shared/settings.ts` (IPCMap, ApiKeyStatus, SettingsSnapshot, SettingsApi 등)
+    - `src/main/services/settings.ts` (electron-store dynamic import + safeStorage)
+    - `src/main/ipc/settings.ts` (IPC 핸들러 + 타입 안전 등록 헬퍼)
+    - `src/renderer/src/screens/S0Onboarding.tsx`
+    - `src/renderer/src/screens/S7Settings.tsx`
+  - 수정:
+    - `src/main/index.ts` (registerSettingsHandlers 호출 추가)
+    - `src/preload/index.ts` (typed invoke + settings 브릿지 추가)
+    - `src/renderer/src/App.tsx` (HashRouter + bootstrap snapshot 분기)
+    - `harness/FEATURE_LIST.md`
+- 작업 내용:
+  - **G-401 IPCMap 도입 결정**: 채널 6개 추가되는 시점이라 도입 시점 적절. `IPCMap` 인터페이스를 shared/settings.ts에 두고 메인 등록 헬퍼(`registerHandler<K>`)와 프리로드 invoke 헬퍼(`invoke<K>`)가 모두 같은 매핑 사용 → 채널명/인자/반환 타입 컴파일 타임 검증.
+  - **electron-store v10 ESM**: 메인 번들이 CJS라 동적 import로 우회 (G-005 연관, package.json 그대로). storePromise 모듈 스코프 캐시.
+  - **safeStorage (G-007)**: `app.whenReady` 이후에만 핸들러 등록, 매 호출마다 `isEncryptionAvailable()` 검증 → false면 평문 fallback 없이 한국어 에러 throw.
+  - **API 키 보안**: 평문 키는 절대 렌더러로 안 보냄. `getSnapshot`은 `ApiKeyStatus { hasKey, maskedPreview }`만 반환. 메인 내부 사용용 `getApiKeyPlain()`은 export하되 IPC 노출 X.
+  - **키 검증**: `@google/genai` `ai.files.list({ pageSize: 1 })` — 첫 페이지 fetch 시점에 401/403 throw됨. 토큰 비용 0.
+  - **dialog**: `BrowserWindow.fromWebContents(event.sender)`로 modal 부모 윈도우 추적 (G-009 후보).
+  - **라우팅**: HashRouter (electron file:// 호환). `/` 진입 시 bootstrap → 키 없으면 `/onboarding` 리디렉트, 있으면 메인 셸. `/settings`는 키 변경/삭제 + 폴더 변경.
+- 검증:
+  - `npm install` ✓
+  - `npm run typecheck` ✓ (Gemini SDK API 시그니처 2회 수정 — `ai.models.get` 미존재, Pager `.next` 미존재 → `ai.files.list`로 수렴)
+  - `npm run build` ✓ (main 6.85KB, preload 0.65KB, renderer 594KB)
+  - 실제 IPC/UI 동작은 사용자 수동 검증 (`npm run dev`)
+- 발견한 이슈:
+  - `@google/genai` 0.7.x에 `ai.models.get()` 메서드 없음 → `ai.files.list()` 패턴 채택
+  - electron-store v10 ESM-only 확인됨 (`import('electron-store')` 동적 임포트로 처리)
+  - 새 GOTCHAS 후보:
+    - **G-008**: electron-store v10 ESM-only — CJS 메인 프로세스에서 dynamic import 필요
+    - **G-009**: `dialog.showOpenDialog`는 `BrowserWindow.fromWebContents(event.sender)`로 부모 지정해야 modal로 뜸
+- 사용자 수동 검증 절차:
+  - `cd .claude/worktrees/m2-settings && npm run dev`
+  - 첫 실행 → S0 온보딩 화면 자동 표시
+  - 잘못된 키 입력 → "API 키 검증 실패" 에러 표시 (UI 잔존)
+  - 올바른 키 + 폴더 선택 → 검증/저장 → 메인 이동
+  - 메인 → 설정 → 키 변경/삭제 가능 확인
+  - 앱 재시작 시 자동으로 메인 표시 (저장된 키 자동 로드)
+- 다음 단계:
+  - M5(프로젝트 시스템): outputDir 활용해 프로젝트 폴더 구조 생성
+  - M6(메인 화면): 영상 드롭존, ShortsOptions 입력
+  - getApiKeyPlain은 향후 메인 프로세스의 Gemini 분석 호출(M6)·처리(M9)에서 사용
+
 ## 2026-05-06 - 세션 핸드오버 노트 (worktree 재접속용)
 - 상태: M1 완료, M2/M3/M4 시작 직전
 - 마일스톤: Phase 2 진입
