@@ -26,6 +26,72 @@
 
 ---
 
+## 2026-05-06 - 지침(Knowledge) 시스템 리팩터
+
+- 상태: 완료
+- 시작: 2026-05-06
+- 종료: 2026-05-06
+- 마일스톤: refactor (M4/M6 후속)
+- worktree: `.claude/worktrees/agent-ad81addabf76b6aaa` (브랜치 `feature/knowledge-system`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/shared/knowledge.ts` — KnowledgeIPCMap, KnowledgeFile, KnowledgeApi, 정책 상수
+    - `src/main/services/knowledge.ts` — fs CRUD + 원자적 쓰기 + 시드 + readAllKnowledgeAsPrompt
+    - `src/main/ipc/knowledge.ts` — 8개 채널 핸들러 (G-401 패턴)
+    - `src/main/prompts/defaults-seed.ts` — `?raw` import로 시드 메인 번들 임베드
+    - `src/main/prompts/defaults/01-channel-guideline.md` — V6 가이드 시드
+    - `src/main/prompts/defaults/02-meme-reference.md` — 유행어 자료 시드
+    - `scripts/verify-knowledge.ts` — 57개 assertion
+    - `scripts/tsconfig.verify-knowledge.json`
+    - `scripts/run-verify-knowledge.mjs` — tsc emit + alias 치환 + `?raw` stub 처리
+  - 수정:
+    - `src/main/prompts/builder.ts` — async 리팩터. brand/*.md 10개 import 폐기. knowledge service 호출.
+    - `src/main/services/analysis-pipeline.ts` — `await deps.buildAnalysisPrompt(...)` 추가
+    - `src/main/index.ts` — `ensureSeededOnFirstRun()` + `registerKnowledgeHandlers()` 추가
+    - `src/preload/index.ts` — `window.api.knowledge.*` 노출
+    - `docs/02_기술아키텍처.md` — knowledge:* 채널 + 폴더 구조 갱신
+    - `harness/GOTCHAS.md` — G-A01~G-A05 추가
+    - `harness/FEATURE_LIST.md` — "지침 관리" 카테고리 추가, 11개 항목 🟢
+  - 삭제:
+    - `src/main/prompts/brand/` 폴더 전체 (10개 .md placeholder)
+- 작업 내용:
+  - **모델 전환**: 코드 박힘 brand/*.md(10개) + tone 파일 선택자 → userData/knowledge/*.md 사용자 자유 편집. tone/audience/hook/subtitleStyle 등은 파일 선택자가 아니라 프롬프트 끝에 런타임 파라미터로 주입.
+  - **시드 임베드 전략 (G-A03)**: `extraResources` / `asar.unpacked` 분기 회피. `defaults-seed.ts`에서 `?raw` import → 메인 번들의 string 상수로 박힘. 빌드 결과 `out/main/index.js`에 시드 본문 4종(universal, format, channel-guideline, meme-reference) 모두 grep으로 확인됨. dev/prod 동일.
+  - **첫 실행 시드 복사 (G-A02)**: `whenReady` → `ensureSeededOnFirstRun()` best-effort. userData/knowledge가 없거나 .md/.json 0개면 시드 복사. 실패해도 앱 부팅은 진행. mtime은 writeFile 자동(현재 시각).
+  - **builder async 리팩터 (G-A04)**: `buildAnalysisPrompt(opts)` → Promise<string>. 어셈블 순서: SYSTEM HEADER → universal → 사용자 채널 지침(알파벳 순 concat, `### {filename}` 헤더) → format → 옵션. 빈 knowledge 시 fallback 메시지.
+  - **보안 (G-A05)**: `KNOWLEDGE_NAME_PATTERN = /^[a-zA-Z0-9가-힣 _.\-]+\.(md|json)$/`. `..`, `/`, `\` 거부. 1 MiB 크기 제한. 원자적 쓰기(.tmp → rename, G-701 패턴 재사용). 모든 CRUD 진입점에서 `assertSafeName` 호출.
+  - **CRUD 8 채널**: list / read / upload / rename / update / delete / restoreDefaults(replace|merge) / openFolder. openFolder는 `shell.openPath`로 외부 에디터 사용 지원.
+  - **검증 스크립트 (G-A01)**: M5 패턴 재사용. tsc emit 후 builder.js 안 `__importDefault(require("...md?raw"))` 패턴을 stub `{ default: "..." }`로 치환. defaults-seed.js 통째 덮어쓰기. 57 assertion: 빈 상태 → upload(한글/영문/json) → list 정렬 → read/update/rename(충돌 거부)/delete → 보안 8케이스 → 1MB 경계 → concat 알파벳 → restoreDefaults(replace/merge/잘못된 mode) → buildAnalysisPrompt 통합(시드 포함, 옵션 주입, 빈 knowledge fallback).
+- 검증:
+  - `npm run typecheck` ✓ (에러 0)
+  - `npm run build` ✓ (main 38 → 45.40 KB, preload 2.91 KB, renderer 647 KB. main 증가는 시드 .md 4종 임베드 때문)
+  - `node scripts/run-verify-knowledge.mjs` ✓ 57/57
+  - **prod 시드 임베드 검증**: `grep "채널 지침서 V6" out/main/index.js` 1건, `grep "유행어" out/main/index.js` 1건, universal/format도 모두 발견. extraResources 불필요 확인.
+- 새로 추가된 GOTCHAS:
+  - G-A01: tsx/tsc는 `?raw` 모름 → verify 스크립트 stub
+  - G-A02: 시드 복사는 best-effort (앱 부팅 차단 X)
+  - G-A03: 시드는 `?raw` 임베드, extraResources 안 씀
+  - G-A04: buildAnalysisPrompt async — await 누락 시 `[object Promise]` Gemini로 감
+  - G-A05: 파일명 화이트리스트 — 한글 포함, .md/.json만
+- 의사결정:
+  - **`?raw` 임베드 vs extraResources**: 임베드 채택. 시드는 거의 안 바뀜(연 1~2회). production 경로 분기 / asar 처리 회피로 dev/prod 동작 동일성 확보. 새 시드 추가는 `defaults-seed.ts`에 import 한 줄 추가뿐.
+  - **첫 실행 트리거 위치**: settings.ensureSafeStorage와 분리해 `whenReady`에서 직접 호출. 사용자가 설정 화면 안 거쳐도 메인 화면 진입 직후부터 knowledge가 채워져 있음.
+  - **kind: 'md' | 'json' 분리**: JSON도 허용 — 향후 구조화된 옵션/프리셋 시드로 사용 가능. 현재 빌더는 텍스트로 그대로 concat (Gemini가 알아서 해석).
+  - **opts 런타임 파라미터화**: tone이 파일 선택자에서 단순 라벨로 격하. 핵심 톤/스타일은 사용자가 knowledge에 자유롭게 기술하고, 옵션은 "이번 영상" 단위 미세 조정만.
+- 다음 단계:
+  - frontend-engineer 병렬 작업 (`window.api.knowledge.*` 사용한 S7 설정 화면 또는 별도 지침 관리 화면)
+  - shared/knowledge.ts가 양쪽 진실 소스. 채널/타입 변경 시 양 worktree 동기화
+- 보류 사항:
+  - **시드 본문 품질**: 현재 V6 가이드/유행어 자료는 합리적인 한국어 placeholder. 실제 채널 운영자가 채워둔 V6 원문이 있으면 `defaults/01-channel-guideline.md` 교체만 하면 됨.
+  - **JSON kind 활용**: 현재 빌더는 .md/.json 차별 X. 향후 JSON으로 구조화된 프리셋(예: 자막 스타일 매핑)을 받고 싶으면 builder에서 분기 추가 필요.
+  - **파일명 변경 시 자동 백업**: rename은 atomic이지만 잘못 rename 시 복구 수단 없음. 필요 시 history/ 폴더 패턴(M5)을 knowledge에도 적용 고려.
+- 참고:
+  - 채널 contract: `src/shared/knowledge.ts` (KnowledgeIPCMap)
+  - GOTCHAS G-A01~G-A05
+  - 검증 스크립트 출력: 57 assertion all pass
+
+---
+
 ## 2026-05-06 - M6 분석 파이프라인 IPC 백엔드
 - 상태: 완료
 - 시작: 2026-05-06
