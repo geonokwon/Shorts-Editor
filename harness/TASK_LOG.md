@@ -28,6 +28,42 @@
 
 ## 예시 항목 (이 위로 새 작업 추가)
 
+## 2026-05-06 - M3 ffmpeg 모듈 구현
+- 상태: 완료
+- 마일스톤: M3
+- worktree: `.claude/worktrees/m3-ffmpeg` (브랜치 `feature/m3-ffmpeg`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/main/services/ffmpeg.ts` (5개 함수 + 진행률 정규화 + 한국어 에러 매핑)
+    - `src/shared/ffmpeg.ts` (`FfmpegProgress`, `ProgressCallback`, `FfmpegOptions`, `CutOptions`)
+    - `scripts/verify-ffmpeg.ts` (lavfi 더미 영상 자동 생성 + 5개 함수 호출 검증)
+  - 수정:
+    - `electron-builder.yml` (G-006: `asarUnpack`에 `**/node_modules/ffmpeg-static/**` 추가)
+    - `tsconfig.node.json` (`scripts/**/*` 포함)
+    - `harness/FEATURE_LIST.md`
+- 작업 내용:
+  - 5개 ffmpeg 함수 구현. 옵션 객체 패턴 통일(`FfmpegOptions`, `CutOptions`)로 시그니처 일관성 확보.
+  - ffmpeg-static 경로: `replace('app.asar', 'app.asar.unpacked')`로 dev/prod 둘 다 안전 처리.
+  - cutSegment: 기본 `-ss before -i` + `-c copy`(키프레임), `precise: true` 시 `-ss after -i` + libx264 재인코딩(G-301).
+  - concatClips: tmpdir에 list 파일 작성 → concat demuxer → finally에서 정리.
+  - convertToVertical: `crop=min(iw, ih*9/16):min(ih, iw*16/9)` → `scale=1080:1920` (가로/세로 입력 모두 대응).
+  - burnSubtitles: ASS 필터 경로 이스케이프(`\` `:` `'` `,`).
+  - 한국어 에러 매핑: ENOENT/ENOSPC/Invalid data/Permission denied 4종.
+- 검증:
+  - `npm install` (553 packages)
+  - `npm run typecheck` ✓
+  - `npm run build` ✓
+  - `npx tsx scripts/verify-ffmpeg.ts` ✓ — 5/5 함수 통과 (lavfi 더미 1920×1080×30fps × 10s)
+- 발견한 이슈:
+  - `npx tsx`가 셸 hook(rtk)에 가로채여 `npm tsx`로 라우팅 — `rtk proxy`로 우회. 코드 영향 없음.
+- 사용자 수동 검증:
+  - 실제 영상: `cd .claude/worktrees/m3-ffmpeg && npx tsx scripts/verify-ffmpeg.ts /path/to/video.mp4`
+  - 더미만: `cd .claude/worktrees/m3-ffmpeg && npx tsx scripts/verify-ffmpeg.ts`
+- 다음 단계:
+  - M9에서 IPC로 노출 + 진행률 IPC 이벤트 연결
+  - 한글 자막은 ASS 폰트 명시 필요(G-302) — M8에서 폰트 번들링
+  - concat demuxer는 동일 코덱·해상도 가정(G-303) — 다른 소스 합치기 시 재인코딩 분기 추가
+
 ## 2026-05-06 - 세션 핸드오버 노트 (worktree 재접속용)
 - 상태: M1 완료, M2/M3/M4 시작 직전
 - 마일스톤: Phase 2 진입
