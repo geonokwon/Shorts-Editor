@@ -1,0 +1,328 @@
+# GOTCHAS.md
+
+> 개발하면서 만나게 될 함정들. 같은 실수 두 번 하지 않도록.
+> 새로운 함정 발견 시 즉시 추가.
+
+## Electron 관련
+
+### G-001. 렌더러에서 fs / require 안 됨
+**증상**: 렌더러 프로세스에서 `require('fs')` 또는 `process.env` 접근 시 에러
+
+**원인**: contextIsolation이 true이면 Node API 직접 접근 불가
+
+**해결**: 메인 프로세스에 IPC 핸들러 추가하고 preload.ts로 노출
+
+```typescript
+// 잘못된 예 (렌더러)
+import fs from 'fs';  // ❌ 
+
+// 올바른 예
+const result = await window.api.file.read('/path/to/file');  // IPC 통해
+```
+
+### G-002. preload.ts 변경이 반영 안 됨
+**증상**: preload.ts 수정해도 새 함수가 window.api에 안 보임
+
+**원인**: Electron이 preload를 캐싱. 핫 리로드만으론 안 됨
+
+**해결**: 앱 완전히 종료 후 재시작 (`Cmd+Q` 후 `npm run dev` 다시)
+
+### G-003. 빌드 후 ffmpeg 경로 문제
+**증상**: `npm run dev`는 동작하는데 빌드한 앱에서 ffmpeg 못 찾음
+
+**원인**: `ffmpeg-static`의 경로가 dev/prod에서 다름. asar 패키징 영향
+
+**해결**: 
+```typescript
+import ffmpegStatic from 'ffmpeg-static';
+
+const ffmpegPath = ffmpegStatic!.replace('app.asar', 'app.asar.unpacked');
+```
+
+`electron-builder` 설정에서 ffmpeg를 unpacked로:
+```json
+{
+  "asarUnpack": ["**/node_modules/ffmpeg-static/**"]
+}
+```
+
+### G-004. dev 서버 vs 프로덕션 URL
+**증상**: 빌드 앱에서 화면이 안 뜨거나 다른 URL을 로드
+
+**원인**: dev에선 `http://localhost:3000`, prod에선 빌드된 정적 파일
+
+**해결**: electron-vite는 `process.env.ELECTRON_RENDERER_URL`을 dev에서 자동 주입. 다음 패턴 사용:
+```typescript
+const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+if (isDev && rendererUrl) {
+  win.loadURL(rendererUrl);
+} else {
+  win.loadFile(join(__dirname, '../renderer/index.html'));
+}
+```
+
+### G-005. dependencies vs devDependencies — 빌드 결과물 누락
+**증상**: `npm run dev`는 동작하는데 `npm run package` 후 실행 시 `Cannot find module 'xxx'` 에러
+
+**원인**: electron-vite의 `externalizeDepsPlugin`은 `dependencies`만 번들 외부로 빼서 `node_modules`에 복사. **`devDependencies`에 둔 런타임 모듈은 빌드 결과물에 포함 안 됨**
+
+**해결**:
+- 런타임에 require되는 패키지는 무조건 `dependencies`로
+  - `electron-store`, `safeStorage`(electron 내장이라 OK), `@google/genai`, `ffmpeg-static`, `fluent-ffmpeg`, `zod` 등
+- `electron`, `electron-builder`, `electron-vite`, `vite`, `typescript`, `tailwindcss`, `@types/*`은 `devDependencies`
+- 헷갈리면 "이 패키지를 main/preload/renderer 코드에서 import하나?" 질문 → Yes면 `dependencies`
+
+### G-006. asarUnpack에 ffmpeg / native 모듈 추가 잊음
+**증상**: 빌드 후 ffmpeg 호출 시 ENOENT 또는 native 모듈 로드 실패
+
+**원인**: asar로 패킹된 안에서는 바이너리 실행 불가. `asarUnpack`에 명시 필요 (G-003 연관)
+
+**해결**: M3 도입 시 `electron-builder.yml`에 추가
+```yaml
+asarUnpack:
+  - "**/node_modules/ffmpeg-static/**"
+  - "**/node_modules/@ffprobe-installer/**"   # 필요 시
+  - resources/**
+```
+
+### G-007. safeStorage는 app.whenReady() 이후에만 동작
+**증상**: 앱 시작 직후 `safeStorage.encryptString()` 호출 시 에러 또는 빈 결과
+
+**원인**: macOS Keychain 초기화가 `whenReady` 이후에 끝남. Linux에서는 `safeStorage.isEncryptionAvailable()`이 false일 수 있음
+
+**해결**:
+- safeStorage 호출은 항상 `whenReady` 이후 핸들러 안에서
+- `isEncryptionAvailable()` 먼저 확인하고 false면 평문 저장 + 사용자에게 경고
+- 첫 호출 시 macOS는 Keychain 접근 prompt 띄움 → 사용자에게 사전 안내 UI 권장
+
+```typescript
+ipcMain.handle('settings:save-api-key', (_, key: string) => {
+  if (!safeStorage.isEncryptionAvailable()) {
+    return { success: false, error: 'OS 키체인 사용 불가. macOS는 키체인 잠금 해제 필요.' };
+  }
+  // ...
+});
+```
+
+---
+
+## Vite/React 관련
+
+> 2026-05-06 ADR #008로 Next.js → Vite/React 전환. 이전 G-101/G-102(Next.js App Router 관련)는 폐기됨.
+
+### G-101. (폐기) Next.js 'use client' 누락
+- 더 이상 해당 없음. Vite + React에서는 모든 컴포넌트가 클라이언트 전용.
+
+### G-102. (폐기) Next.js 정적 export
+- 더 이상 해당 없음. electron-vite가 정적 빌드를 직접 처리.
+
+---
+
+## Gemini API 관련
+
+### G-201. 영상 처리 PROCESSING 상태 무한 대기
+**증상**: 영상 업로드 후 state가 PROCESSING에서 안 바뀜
+
+**원인**: 영상이 너무 크거나 형식 문제로 인덱싱 실패
+
+**해결**: 
+- 폴링 시 최대 시도 횟수 제한 (10분 정도)
+- 실패 시 사용자에게 알리고 재시도 옵션
+
+```typescript
+const MAX_POLLS = 300;  // 2초 * 300 = 10분
+let polls = 0;
+while (file.state === 'PROCESSING') {
+  if (polls++ > MAX_POLLS) {
+    throw new Error('영상 처리가 너무 오래 걸립니다. 영상 크기를 줄여보세요.');
+  }
+  await new Promise(r => setTimeout(r, 2000));
+  file = await ai.files.get({ name: uploaded.name! });
+}
+```
+
+### G-202. responseSchema 적용했는데 마크다운으로 옴
+**증상**: ` ```json ... ``` ` 형태로 응답이 옴
+
+**원인**: 가끔 모델이 형식 무시. 특히 복잡한 스키마일 때
+
+**해결**: 
+- 응답 파싱 전 마크다운 fence 제거
+- zod 검증 후 실패 시 1회 재시도
+
+```typescript
+const cleaned = response.text!
+  .replace(/^```json\s*/i, '')
+  .replace(/\s*```$/, '')
+  .trim();
+const parsed = JSON.parse(cleaned);
+```
+
+### G-203. 한글 응답에 이상한 공백
+**증상**: 자막 텍스트에 `한 글 자` 처럼 공백 들어감
+
+**원인**: 일부 모델이 토큰화 과정에서 한글 분리
+
+**해결**: 후처리로 정리
+```typescript
+text = text.replace(/([가-힣])\s+([가-힣])/g, '$1$2');
+```
+
+### G-204. 시간이 문자열로 옴
+**증상**: `start: "12.5"` 처럼 number가 아닌 string
+
+**해결**: zod 변환 또는 명시적 파싱
+```typescript
+const SegmentSchema = z.object({
+  start: z.preprocess((v) => Number(v), z.number()),
+  end: z.preprocess((v) => Number(v), z.number()),
+});
+```
+
+---
+
+## ffmpeg 관련
+
+### G-301. `-c copy`로 자르면 시간이 어긋남
+**증상**: 12.5초부터 자르라고 했는데 12.0초나 13.0초부터 시작
+
+**원인**: `-c copy`는 키프레임 단위로만 자를 수 있음
+
+**해결**: 정확도 필요한 경우 `-c copy` 빼기
+```bash
+# 빠르지만 부정확
+ffmpeg -ss 12.5 -to 18.3 -i input.mp4 -c copy output.mp4
+
+# 느리지만 정확 (재인코딩)
+ffmpeg -ss 12.5 -to 18.3 -i input.mp4 -c:v libx264 -preset fast output.mp4
+```
+
+### G-302. 자막 ASS에서 한글 깨짐
+**증상**: 자막에 □□□ 또는 빈칸으로 표시
+
+**원인**: 한글 폰트가 시스템에 없거나 ffmpeg가 못 찾음
+
+**해결**: 
+- ASS 파일에 폰트 명시: `Style: Default,Pretendard,...`
+- 빌드 시 폰트 파일 번들링
+- ffmpeg에 fontconfig 설정 또는 fontsdir 명시
+
+```bash
+ffmpeg -i input.mp4 -vf "ass=subs.ass:fontsdir=./fonts" output.mp4
+```
+
+### G-303. concat 시 영상 깨짐
+**증상**: 클립들 합쳤더니 화면 깨지거나 오디오 어긋남
+
+**원인**: 클립들의 코덱 / 해상도 / 프레임레이트 / 샘플레이트 불일치
+
+**해결**: 
+- 가능하면 `-c copy` 사용 (같은 소스에서 나온 클립이면 OK)
+- 다른 소스면 일단 동일 포맷으로 재인코딩 후 concat
+
+### G-304. 진행률 콜백이 동작 안 함
+**증상**: fluent-ffmpeg의 `progress` 이벤트가 안 옴
+
+**원인**: ffmpeg 옵션 중 `-progress` 또는 `-stats`가 누락
+
+**해결**: fluent-ffmpeg는 자동 처리하지만, 안 되면 명시적으로
+```typescript
+ffmpeg(input)
+  .on('progress', (p) => console.log(p.percent))
+  .on('end', () => console.log('done'))
+  .on('error', (err) => console.error(err))
+  .save(output);
+```
+
+---
+
+## TypeScript 관련
+
+### G-401. ipcMain.handle의 타입 추론 안 됨
+**증상**: 렌더러에서 IPC 결과의 타입이 `unknown`
+
+**해결**: shared types에 IPC 채널별 타입 정의 후 wrapper 함수
+```typescript
+// shared/ipc-types.ts
+export interface IPCMap {
+  'project:create': {
+    args: [videoPath: string, options: ShortsOptions];
+    return: { success: boolean; data?: Project; error?: string };
+  };
+}
+
+// preload.ts
+const invoke = <K extends keyof IPCMap>(
+  channel: K, 
+  ...args: IPCMap[K]['args']
+): Promise<IPCMap[K]['return']> => {
+  return ipcRenderer.invoke(channel, ...args) as any;
+};
+```
+
+---
+
+## React 관련
+
+### G-501. 비디오 요소 제어 안 됨
+**증상**: `videoRef.current.play()` 호출했는데 동작 안 함
+
+**원인**: 첫 렌더 시 ref가 null. 또는 브라우저 자동재생 정책
+
+**해결**: 
+- ref 사용 전 null 체크
+- 사용자 제스처 (클릭) 후에만 play 호출
+
+### G-502. zustand persist 설정 후 SSR 에러
+**증상**: hydration mismatch 또는 localStorage undefined
+
+**원인**: 서버에서 렌더링 시 localStorage 없음
+
+**해결**: zustand persist의 `skipHydration` 옵션 사용 또는 클라이언트 전용으로
+
+---
+
+## 시간축 관련 (가장 헷갈리는 부분) ⚠️
+
+### G-601. segments 시간과 subtitles 시간 좌표계 다름
+**증상**: 자막이 엉뚱한 시점에 표시되거나 안 나타남
+
+**원인**: 
+- segments: 원본 영상 기준 시간
+- subtitles: 출력 영상 기준 시간 (구간 잘라 합친 후)
+
+**해결**: Gemini한테 프롬프트로 명시. 코드에서도 변환 함수 거치기
+
+```typescript
+// 원본 시간 → 출력 시간 변환
+function originalToOutputTime(originalTime: number, segments: Segment[]): number {
+  let outputTime = 0;
+  for (const seg of segments) {
+    if (originalTime >= seg.start && originalTime <= seg.end) {
+      return outputTime + (originalTime - seg.start);
+    }
+    if (originalTime > seg.end) {
+      outputTime += seg.end - seg.start;
+    }
+  }
+  throw new Error('해당 시간이 어떤 segment에도 속하지 않음');
+}
+```
+
+---
+
+## 작성 시 추가하기
+
+새 함정 발견 시:
+1. 다음 비어 있는 ID로 항목 추가 (G-XXX)
+2. 카테고리 (Electron / Next.js / Gemini / ffmpeg / TS / React / 시간축 / 기타)
+3. 증상 / 원인 / 해결 형식
+
+```markdown
+### G-NNN. [짧은 설명]
+**증상**: 
+
+**원인**: 
+
+**해결**: 
+```

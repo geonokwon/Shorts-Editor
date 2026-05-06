@@ -1,0 +1,28 @@
+appId: com.shortseditor.app
+productName: Shorts Editor
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - "!**/.DS_Store"
+asarUnpack:
+  - resources/**
+mac:
+  category: public.app-category.video
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  hardenedRuntime: false
+  identity: null
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+linux:
+  target:
+    - AppImage
