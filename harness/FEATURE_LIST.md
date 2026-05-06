@@ -56,15 +56,16 @@
 
 ## M4: Gemini 분석 모듈
 
-- 🔴 Gemini File API 영상 업로드
-- 🔴 처리 완료 폴링
-- 🔴 `responseSchema`로 JSON 강제
-- 🔴 zod 스키마 검증
-- 🔴 시간축 변환 (출력 영상 기준)
-- 🔴 임시 파일 자동 정리
-- 🔴 검증 실패 시 1회 재시도
+- 🟢 Gemini File API 영상 업로드
+- 🟢 처리 완료 폴링 (G-201: MAX_POLLS=300, 10분 한계)
+- 🟢 `responseSchema`로 JSON 강제 (`Type.OBJECT`/`Type.STRING`/...)
+- 🟢 zod 스키마 검증 + G-204 string→number preprocess
+- 🟢 시간축 변환 (`originalToOutputTime`/`outputToOriginalTime`/`totalOutputDuration`)
+- 🟢 임시 파일 자동 정리 (`finally`에서 `ai.files.delete`)
+- 🟢 검증 실패 시 1회 재시도 (마크다운 fence strip + 한글 공백 후처리)
+- 🟢 프롬프트 조립 (`builder.ts`, `?raw` import로 .md 번들)
 
-**완료 조건**: 테스트 영상 → 유효한 AnalysisResult JSON
+**완료 조건**: 테스트 영상 → 유효한 AnalysisResult JSON ✓ (수동 검증 스크립트 제공)
 
 ---
 
@@ -186,7 +187,7 @@
 | M1 셋업 | 🟢 7/7 | 완료 (electron-vite, ADR #008) |
 | M2 API 키 | 🔴 0/6 | |
 | M3 ffmpeg | 🔴 0/8 | |
-| M4 Gemini | 🔴 0/7 | |
+| M4 Gemini | 🟢 8/8 | 완료 (zod + 시간축 + 프롬프트 조립) |
 | M5 프로젝트 | 🔴 0/5 | |
 | M6 메인/분석 | 🔴 0/6 | |
 | M7 편집기 ⭐ | 🔴 0/19 | 가장 큰 마일스톤 |
