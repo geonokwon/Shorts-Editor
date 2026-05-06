@@ -28,12 +28,12 @@
 
 ## M2: API 키 + 설정 시스템
 
-- 🔴 electron-store 통합
-- 🔴 safeStorage로 API 키 암호화
-- 🔴 S0 온보딩 화면
-- 🔴 S7 설정 화면 (API 탭)
-- 🔴 Gemini SDK 설치 + 키 검증 호출
-- 🔴 출력 폴더 선택
+- 🟢 electron-store 통합
+- 🟢 safeStorage로 API 키 암호화
+- 🟢 S0 온보딩 화면
+- 🟢 S7 설정 화면 (API 탭)
+- 🟢 Gemini SDK 설치 + 키 검증 호출
+- 🟢 출력 폴더 선택
 
 **완료 조건**: 첫 실행 시 키 입력, 재실행 시 자동 로드
 
@@ -41,14 +41,14 @@
 
 ## M3: ffmpeg 모듈
 
-- 🔴 `ffmpeg-static` + `fluent-ffmpeg` 통합
-- 🔴 `compressForAnalysis(input, output)` 함수
-- 🔴 `cutSegment(input, start, end, output)` 함수
-- 🔴 `concatClips(clips[], output)` 함수
-- 🔴 `convertToVertical(input, output)` 함수
-- 🔴 `burnSubtitles(input, ass, output)` 함수
-- 🔴 진행률 콜백 처리
-- 🔴 단위 검증 (테스트 영상으로)
+- 🟢 `ffmpeg-static` + `fluent-ffmpeg` 통합
+- 🟢 `compressForAnalysis(input, output)` 함수
+- 🟢 `cutSegment(input, start, end, output)` 함수
+- 🟢 `concatClips(clips[], output)` 함수
+- 🟢 `convertToVertical(input, output)` 함수
+- 🟢 `burnSubtitles(input, ass, output)` 함수
+- 🟢 진행률 콜백 처리
+- 🟢 단위 검증 (테스트 영상으로)
 
 **완료 조건**: 모든 함수가 독립적으로 동작
 
@@ -56,13 +56,13 @@
 
 ## M4: Gemini 분석 모듈
 
-- 🔴 Gemini File API 영상 업로드
-- 🔴 처리 완료 폴링
-- 🔴 `responseSchema`로 JSON 강제
-- 🔴 zod 스키마 검증
-- 🔴 시간축 변환 (출력 영상 기준)
-- 🔴 임시 파일 자동 정리
-- 🔴 검증 실패 시 1회 재시도
+- 🟢 Gemini File API 영상 업로드
+- 🟢 처리 완료 폴링
+- 🟢 `responseSchema`로 JSON 강제
+- 🟢 zod 스키마 검증
+- 🟢 시간축 변환 (출력 영상 기준)
+- 🟢 임시 파일 자동 정리
+- 🟢 검증 실패 시 1회 재시도
 
 **완료 조건**: 테스트 영상 → 유효한 AnalysisResult JSON
 
@@ -132,11 +132,11 @@
 
 ## M8: ASS 자막 생성
 
-- 🔴 AnalysisResult.subtitles → ASS 변환 함수
-- 🔴 강조 단어 처리 (\c 또는 별도 라인)
-- 🔴 위치별 MarginV 계산
-- 🔴 자막 스타일별 분기 (karaoke/simple/highlight)
-- 🔴 한글 폰트 처리
+- 🟢 AnalysisResult.subtitles → ASS 변환 함수
+- 🟢 강조 단어 처리 (\c 인라인 색상 오버라이드)
+- 🟢 위치별 MarginV 계산 (top:80/center:0/bottom:120)
+- 🟢 자막 스타일별 분기 (karaoke/simple/highlight)
+- 🟢 한글 폰트 처리 (플랫폼별 자동 선택)
 
 **완료 조건**: ASS → ffmpeg 입혔을 때 디자인 의도대로 표시
 
@@ -184,17 +184,17 @@
 |---------|------|------|
 | 사전 준비 | 🟢 1/1 | 기획 문서 완료 |
 | M1 셋업 | 🟢 7/7 | 완료 (electron-vite, ADR #008) |
-| M2 API 키 | 🔴 0/6 | |
-| M3 ffmpeg | 🔴 0/8 | |
-| M4 Gemini | 🔴 0/7 | |
+| M2 API 키 | 🟢 6/6 | main에 머지됨 |
+| M3 ffmpeg | 🟢 8/8 | main에 머지됨 |
+| M4 Gemini | 🟢 7/7 | main에 머지됨 |
 | M5 프로젝트 | 🔴 0/5 | |
 | M6 메인/분석 | 🔴 0/6 | |
 | M7 편집기 ⭐ | 🔴 0/19 | 가장 큰 마일스톤 |
-| M8 자막 | 🔴 0/5 | |
+| M8 자막 | 🟢 5/5 | feature/m8-ass |
 | M9 파이프라인 | 🔴 0/5 | |
 | M10 UX | 🔴 0/6 | |
 | M11 패키징 | 🔴 0/4 | |
-| **전체** | **🟢 8/79** | **10.1%** |
+| **전체** | **🟢 34/79** | **43.0%** |
 
 ## 작업 시 활용
 
