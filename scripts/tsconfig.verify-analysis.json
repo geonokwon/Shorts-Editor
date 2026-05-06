@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "outDir": ".dist-analysis",
+    "rootDir": "..",
+    "baseUrl": "..",
+    "paths": {
+      "@shared/*": ["src/shared/*"]
+    },
+    "types": ["node"],
+    "noResolve": false,
+    "noEmitOnError": false
+  },
+  "include": [
+    "verify-analysis.ts",
+    "../src/shared/**/*.ts",
+    "../src/main/services/projects.ts",
+    "../src/main/services/analysis-pipeline.ts",
+    "../src/main/utils/time.ts",
+    "stubs/**/*.ts"
+  ]
+}

@@ -419,6 +419,68 @@ const tokens = text.split(/(\s+)/); // 공백 토큰도 보존
 
 ---
 
+---
+
+## 분석 파이프라인 IPC 관련 (M6)
+
+### G-901. analysis:start 응답을 await만 하면 결과를 못 받음
+**증상**: 렌더러가 `await window.api.analysis.start(...)` 후 결과만 기다리면 영원히 끝나지 않음
+
+**원인**: `analysis:start` invoke는 **즉시 `{ started: true }`만 반환**한다. 실제 결과는
+`analysis:progress` / `analysis:complete` / `analysis:error` 이벤트로 비동기 송출됨.
+파이프라인은 메인에서 백그라운드로 돌고 있음.
+
+**해결**: 시작 전에 onProgress/onComplete/onError 구독 먼저 설정. 컴포넌트 unmount 시
+구독 해제 함수(반환값) 호출 잊지 말 것.
+
+```typescript
+useEffect(() => {
+  const offProgress = window.api.analysis.onProgress(setProgress);
+  const offComplete = window.api.analysis.onComplete((e) => router.push(`/edit/${e.projectId}`));
+  const offError = window.api.analysis.onError((e) => toast.error(e.message));
+  return () => { offProgress(); offComplete(); offError(); };
+}, []);
+```
+
+### G-902. webContents.send는 destroy된 sender에 호출하면 throw
+**증상**: 분석 진행 중 윈도우 닫으면 메인 프로세스 크래시
+
+**원인**: `webContents.send()`는 sender가 destroyed 상태에서 호출되면 예외 발생.
+파이프라인은 단일 윈도우 sender를 캡쳐해서 보내므로 윈도우 닫혀도 멈추지 않음.
+
+**해결**: `src/main/ipc/analysis.ts`의 `safeSend()` 헬퍼처럼 `isDestroyed()` 검사 + try/catch.
+파이프라인은 이벤트 송출 실패를 무시하고 finally에서 cleanup만 보장.
+
+### G-903. 분석 단계별 percent 가중치는 누적값, 단조 증가 보장
+**증상**: progress bar가 뒤로 점프하거나 단계 사이에 빈 구간 생김
+
+**원인**: 단계마다 `lower~upper`가 정해진 누적 percent 시스템(0→20→30→50→80→90→100).
+ffmpeg progress 콜백은 단계 안에서만 0→100 변동하므로 반드시 `lower + (rawPct/100)*(upper-lower)`로
+매핑해야 함. 직접 raw percent를 보내면 stage 경계에서 점프.
+
+**해결**: 새 단계 함수 추가 시 `STAGE_RANGE`(`@shared/analysis-ipc`)에 가중치 등록.
+이벤트 발사는 항상 매핑된 누적값으로.
+
+### G-904. analysis:start 중복 호출 차단
+**증상**: 같은 프로젝트 두 번 시작하면 임시 파일 경합 / Gemini 업로드 두 번
+
+**원인**: 파이프라인은 stateless라 호출자가 락을 안 잡으면 중복 실행됨.
+
+**해결**: `analysis-pipeline.ts`의 `inflight: Set<projectId>`로 메인에서 락. 두 번째 호출은
+즉시 error 이벤트로 거절. UI도 시작 버튼을 status='analyzing'일 때 disable.
+
+### G-905. 분석 파이프라인 cancel은 graceful, 즉시 abort 아님
+**증상**: cancel 호출했는데 ffmpeg/Gemini 호출이 끝까지 돈다
+
+**원인**: v1 구현은 단계 경계 검사(`checkCancelled`)로만 정지. 진행 중인 외부 호출(예: ffmpeg
+프로세스, Gemini upload)은 자체 abort handle을 안 받음.
+
+**해결**: 실 abort가 필요해지면 `compressForAnalysis`에 `AbortSignal` 받기, ffmpeg
+`command.kill('SIGKILL')` 노출. M6/M7에서 사용자가 정말 즉시 멈춰야 한다고 하면 추가.
+지금은 `cancelled: true` 반환만으로 충분 (사용자 인지용).
+
+---
+
 ## 작성 시 추가하기
 
 새 함정 발견 시:
