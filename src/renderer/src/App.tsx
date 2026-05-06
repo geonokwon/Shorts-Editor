@@ -1,141 +1,151 @@
 import { useEffect, useState } from 'react';
 import {
   HashRouter,
-  Link,
   Navigate,
   Route,
   Routes,
   useLocation,
 } from 'react-router-dom';
-import type { ElectronApi, IpcResponse, PingResult } from '@shared/types';
+import type { ElectronApi } from '@shared/types';
 import type { SettingsApi, SettingsSnapshot } from '@shared/settings';
+import type { ProjectsApi } from '@shared/projects';
 import S0Onboarding from './screens/S0Onboarding';
+import S1Main from './screens/S1Main';
+import S2Analyze from './screens/S2Analyze';
+import S6Projects from './screens/S6Projects';
 import S7Settings from './screens/S7Settings';
+import PlaceholderScreen from './screens/PlaceholderScreen';
+import type { AnalysisApi } from './lib/analysis-ipc';
 
 declare global {
   interface Window {
-    api: ElectronApi & { settings: SettingsApi };
+    api: ElectronApi & {
+      settings: SettingsApi;
+      projects: ProjectsApi;
+      /** 분석 채널은 architect 에이전트가 추가 예정. 없을 수 있음. */
+      analysis?: AnalysisApi;
+    };
   }
 }
 
-type BootstrapState =
+type BootstrapPhase =
   | { phase: 'loading' }
   | { phase: 'needs-onboarding' }
-  | { phase: 'ready'; snapshot: SettingsSnapshot }
+  | { phase: 'has-projects' }
+  | { phase: 'no-projects' }
   | { phase: 'error'; message: string };
 
-function useBootstrap(): BootstrapState {
-  const [state, setState] = useState<BootstrapState>({ phase: 'loading' });
+/**
+ * 앱 진입 분기:
+ * 1) API 키 없음 → /onboarding
+ * 2) 프로젝트 0개 → /main (바로 새 영상 작업 화면)
+ * 3) 프로젝트 ≥1 → /projects (목록)
+ */
+function RootRedirect() {
+  const [phase, setPhase] = useState<BootstrapPhase>({ phase: 'loading' });
   const location = useLocation();
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const res = await window.api.settings.getSnapshot();
+      const settingsRes = await window.api.settings.getSnapshot();
       if (cancelled) return;
-      if (!res.success || !res.data) {
-        setState({ phase: 'error', message: res.error ?? '설정 로드 실패' });
+      if (!settingsRes.success || !settingsRes.data) {
+        setPhase({
+          phase: 'error',
+          message: settingsRes.error ?? '설정을 불러올 수 없습니다.',
+        });
         return;
       }
-      if (!res.data.apiKey.hasKey) {
-        setState({ phase: 'needs-onboarding' });
-      } else {
-        setState({ phase: 'ready', snapshot: res.data });
+      const snapshot: SettingsSnapshot = settingsRes.data;
+      if (!snapshot.apiKey.hasKey) {
+        setPhase({ phase: 'needs-onboarding' });
+        return;
       }
+      const projectsRes = await window.api.projects.list();
+      if (cancelled) return;
+      if (!projectsRes.success || !projectsRes.data) {
+        setPhase({
+          phase: 'error',
+          message: projectsRes.error ?? '프로젝트 목록을 불러올 수 없습니다.',
+        });
+        return;
+      }
+      setPhase({
+        phase: projectsRes.data.length > 0 ? 'has-projects' : 'no-projects',
+      });
     })();
     return () => {
       cancelled = true;
     };
   }, [location.pathname]);
 
-  return state;
-}
-
-function HomeShell() {
-  const bootstrap = useBootstrap();
-  const [pingResult, setPingResult] = useState<string>('');
-
-  if (bootstrap.phase === 'loading') {
+  if (phase.phase === 'loading') {
     return (
-      <main className="min-h-screen bg-zinc-900 text-zinc-100 flex items-center justify-center">
-        <p className="text-sm text-zinc-400">초기화 중…</p>
+      <main className="min-h-screen bg-canvas text-ink flex items-center justify-center">
+        <p className="text-sm text-ink-soft">초기화 중…</p>
       </main>
     );
   }
-  if (bootstrap.phase === 'error') {
+  if (phase.phase === 'error') {
     return (
-      <main className="min-h-screen bg-zinc-900 text-zinc-100 flex items-center justify-center p-8">
-        <div className="rounded-md bg-red-950/50 border border-red-800 px-4 py-3 text-sm text-red-200">
-          {bootstrap.message}
+      <main className="min-h-screen bg-canvas text-ink flex items-center justify-center p-8">
+        <div className="rounded-md border border-red-800 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+          {phase.message}
         </div>
       </main>
     );
   }
-  if (bootstrap.phase === 'needs-onboarding') {
+  if (phase.phase === 'needs-onboarding') {
     return <Navigate to="/onboarding" replace />;
   }
-
-  async function handlePing(): Promise<void> {
-    const res: IpcResponse<PingResult> = await window.api.app.ping();
-    if (res.success && res.data) {
-      const time = new Date(res.data.timestamp).toLocaleTimeString('ko-KR');
-      setPingResult(`${res.data.message} ← from main (${time})`);
-    } else {
-      setPingResult(`에러: ${res.error ?? '알 수 없는 오류'}`);
-    }
+  if (phase.phase === 'no-projects') {
+    return <Navigate to="/main" replace />;
   }
-
-  return (
-    <main className="min-h-screen bg-zinc-900 text-zinc-100 p-8">
-      <div className="mx-auto max-w-xl space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold">Shorts Editor</h1>
-          <Link to="/settings" className="text-sm text-emerald-400 hover:underline">
-            설정
-          </Link>
-        </header>
-
-        <section className="rounded-lg border border-zinc-700 bg-zinc-800/50 p-6 space-y-3">
-          <h2 className="text-lg font-semibold">현재 설정</h2>
-          <p className="text-sm text-zinc-300">
-            API 키:{' '}
-            <span className="font-mono">{bootstrap.snapshot.apiKey.maskedPreview}</span>
-          </p>
-          <p className="text-sm text-zinc-300 break-all">
-            출력 폴더:{' '}
-            <span className="font-mono">
-              {bootstrap.snapshot.outputDir ?? '(설정 안 됨)'}
-            </span>
-          </p>
-        </section>
-
-        <section className="rounded-lg border border-zinc-700 bg-zinc-800/50 p-6 space-y-3">
-          <h2 className="text-lg font-semibold">IPC 핑퐁 (M1 잔존)</h2>
-          <button
-            type="button"
-            onClick={handlePing}
-            className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-500 transition-colors text-white text-sm"
-          >
-            Ping
-          </button>
-          {pingResult && (
-            <div className="rounded-md bg-zinc-900 px-3 py-2 font-mono text-xs break-all">
-              {pingResult}
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
-  );
+  return <Navigate to="/projects" replace />;
 }
 
 export default function App() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="/" element={<RootRedirect />} />
         <Route path="/onboarding" element={<S0Onboarding />} />
         <Route path="/settings" element={<S7Settings />} />
-        <Route path="/" element={<HomeShell />} />
+        <Route path="/projects" element={<S6Projects />} />
+        <Route path="/main" element={<S1Main />} />
+        <Route path="/projects/:id/main" element={<S1Main />} />
+        <Route path="/projects/:id/analyze" element={<S2Analyze />} />
+        <Route
+          path="/projects/:id/edit"
+          element={
+            <PlaceholderScreen
+              screenId="S3"
+              title="검토/수정 화면"
+              subtitle="AI가 골라준 구간과 자막을 직접 편집하는 화면입니다. M7 작업으로 곧 활성화됩니다."
+            />
+          }
+        />
+        <Route
+          path="/projects/:id/process"
+          element={
+            <PlaceholderScreen
+              screenId="S4"
+              title="처리 진행 중"
+              subtitle="ffmpeg로 구간을 자르고 자막을 입히는 단계입니다. M9 작업으로 곧 활성화됩니다."
+            />
+          }
+        />
+        <Route
+          path="/projects/:id/result"
+          element={
+            <PlaceholderScreen
+              screenId="S5"
+              title="결과 화면"
+              subtitle="처리된 숏츠 영상을 미리 보고 폴더에서 열 수 있는 화면입니다. M9 작업으로 곧 활성화됩니다."
+            />
+          }
+        />
       </Routes>
     </HashRouter>
   );
