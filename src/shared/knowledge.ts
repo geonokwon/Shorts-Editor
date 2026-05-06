@@ -15,9 +15,6 @@ export interface KnowledgeFile {
   kind: 'md' | 'json';
 }
 
-/** 시드 복원 모드. replace=전부 비우고 재복사 / merge=시드만 추가(기존 보존). */
-export type RestoreDefaultsMode = 'replace' | 'merge';
-
 /**
  * IPCMap (G-401): knowledge 도메인 채널 → 인자/반환 타입.
  */
@@ -45,10 +42,6 @@ export interface KnowledgeIPCMap {
   'knowledge:delete': {
     args: [name: string];
     result: { name: string };
-  };
-  'knowledge:restoreDefaults': {
-    args: [mode: RestoreDefaultsMode];
-    result: { copied: number };
   };
   'knowledge:openFolder': {
     args: [];
@@ -79,9 +72,6 @@ export interface KnowledgeApi {
     content: string,
   ) => Promise<IpcResponse<KnowledgeFile>>;
   delete: (name: string) => Promise<IpcResponse<{ name: string }>>;
-  restoreDefaults: (
-    mode: RestoreDefaultsMode,
-  ) => Promise<IpcResponse<{ copied: number }>>;
   openFolder: () => Promise<IpcResponse<{ path: string }>>;
 }
 

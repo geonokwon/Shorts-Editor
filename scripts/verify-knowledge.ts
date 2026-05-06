@@ -26,7 +26,6 @@ import {
   readAllKnowledgeAsPrompt,
   readKnowledge,
   renameKnowledge,
-  restoreDefaults,
   updateKnowledge,
   uploadKnowledge,
 } from '../src/main/services/knowledge';
@@ -222,60 +221,7 @@ async function main(): Promise<void> {
     'concat: 알파벳 순서',
   );
 
-  // ===== 11. restoreDefaults — replace =====
-  const replaceResult = await restoreDefaults('replace');
-  assert(replaceResult.copied === 2, 'restoreDefaults replace: 시드 2개 복사');
-  list = await listKnowledge();
-  assert(list.length === 2, 'restoreDefaults replace: 시드만 남음');
-  assert(
-    list[0].name === '01-channel-guideline.md' &&
-      list[1].name === '02-meme-reference.md',
-    'restoreDefaults replace: 시드 파일명 일치',
-  );
-  const seed1 = await readKnowledge('01-channel-guideline.md');
-  assert(
-    seed1.content.includes('채널 지침서 V6'),
-    'restoreDefaults replace: 시드 내용 V6 헤더',
-  );
-
-  // ===== 12. restoreDefaults — merge (시드만 그대로) =====
-  await uploadKnowledge('99-custom.md', '# Custom\n\n사용자 추가');
-  const mergeResult = await restoreDefaults('merge');
-  assert(
-    mergeResult.copied === 0,
-    'restoreDefaults merge: 시드 이미 존재 → 0개 복사',
-  );
-  list = await listKnowledge();
-  assert(
-    list.length === 3 && !!list.find((f) => f.name === '99-custom.md'),
-    'restoreDefaults merge: 사용자 파일 보존',
-  );
-
-  // 시드 하나 지운 뒤 merge — 1개만 복사
-  await deleteKnowledge('01-channel-guideline.md');
-  const mergeResult2 = await restoreDefaults('merge');
-  assert(
-    mergeResult2.copied === 1,
-    'restoreDefaults merge: 빠진 시드 1개 복사',
-  );
-  list = await listKnowledge();
-  assert(
-    list.find((f) => f.name === '01-channel-guideline.md') !== undefined,
-    'restoreDefaults merge: 빠진 시드 복원됨',
-  );
-  assert(
-    list.find((f) => f.name === '99-custom.md') !== undefined,
-    'restoreDefaults merge: 사용자 파일 그대로',
-  );
-
-  // 잘못된 모드
-  await expectThrow(
-    () => restoreDefaults('bad' as 'replace'),
-    '잘못된 복원 모드',
-    'restoreDefaults: 잘못된 mode 거부',
-  );
-
-  // ===== 13. buildAnalysisPrompt 통합 =====
+  // ===== 11. buildAnalysisPrompt 통합 =====
   const opts: ShortsOptions = {
     targetDuration: 30,
     tone: 'funny',
@@ -296,9 +242,9 @@ async function main(): Promise<void> {
     'builder: knowledge 섹션 헤더',
   );
   assert(
-    fullPrompt.includes('### 01-channel-guideline.md') ||
-      fullPrompt.includes('### 02-meme-reference.md'),
-    'builder: 시드 파일이 knowledge 섹션에 포함됨',
+    fullPrompt.includes('### aa-renamed.md') ||
+      fullPrompt.includes('### bb-한글이름.md'),
+    'builder: 업로드된 파일이 knowledge 섹션에 포함됨',
   );
   assert(fullPrompt.includes('## 출력 형식'), 'builder: format 섹션');
   assert(fullPrompt.includes('## 이번 영상 옵션'), 'builder: 옵션 섹션');

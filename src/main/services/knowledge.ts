@@ -14,9 +14,7 @@ import {
   KNOWLEDGE_MAX_FILE_BYTES,
   KNOWLEDGE_NAME_PATTERN,
   type KnowledgeFile,
-  type RestoreDefaultsMode,
 } from '@shared/knowledge';
-import { DEFAULT_SEEDS } from '../prompts/defaults-seed';
 
 // ============================================================================
 // 경로 / 이름 헬퍼
@@ -103,74 +101,6 @@ async function fileMeta(name: string): Promise<KnowledgeFile> {
     modifiedAt: s.mtime.toISOString(),
     kind: kindFromName(name),
   };
-}
-
-// ============================================================================
-// 시드 복사
-// ============================================================================
-
-/**
- * userData/knowledge가 없거나 비어있으면 시드 파일 복사.
- * 메인 프로세스 부팅 시 호출. 이미 파일이 있으면 무시.
- *
- * 반환값: 새로 복사된 파일 수.
- */
-export async function ensureSeededOnFirstRun(): Promise<number> {
-  const root = knowledgeRoot();
-  await ensureDir(root);
-  const entries = await readdir(root);
-  // 사용자 파일이 하나라도 있으면 건드리지 않음 (md/json만 카운트).
-  const meaningful = entries.filter((n) => /\.(md|json)$/i.test(n));
-  if (meaningful.length > 0) return 0;
-
-  const now = new Date();
-  let copied = 0;
-  for (const seed of DEFAULT_SEEDS) {
-    const target = join(root, seed.name);
-    await writeFileAtomic(target, seed.content);
-    // mtime을 현재 시각으로 (사용자가 처음 본 시점)
-    // writeFile은 자동으로 현재 시각 mtime을 설정하므로 추가 작업 불필요.
-    void now;
-    copied++;
-  }
-  return copied;
-}
-
-/**
- * 사용자 트리거 — 시드 복원.
- * - replace: 폴더 안 모든 *.md/*.json 제거 후 시드만 다시 복사.
- * - merge: 시드 파일 중 같은 이름이 없는 것만 추가 (기존 보존).
- */
-export async function restoreDefaults(
-  mode: RestoreDefaultsMode,
-): Promise<{ copied: number }> {
-  if (mode !== 'replace' && mode !== 'merge') {
-    throw new Error('잘못된 복원 모드입니다.');
-  }
-  const root = knowledgeRoot();
-  await ensureDir(root);
-
-  if (mode === 'replace') {
-    const entries = await readdir(root);
-    for (const name of entries) {
-      if (/\.(md|json)$/i.test(name)) {
-        // 안전: 파일명을 검증해서 root 밖으로 빠질 수 없게.
-        if (KNOWLEDGE_FORBIDDEN_SUBSTRINGS.some((s) => name.includes(s))) {
-          continue;
-        }
-        await rm(join(root, name), { force: true });
-      }
-    }
-  }
-
-  let copied = 0;
-  for (const seed of DEFAULT_SEEDS) {
-    const target = join(root, seed.name);
-    if (mode === 'merge' && (await pathExists(target))) continue;
-    await writeFileAtomic(target, seed.content);
-    copied++;
-  }
-  return { copied };
 }
 
 // ============================================================================
@@ -309,5 +239,4 @@ export const __testing = {
   fileMeta,
   ensureDir,
   pathExists,
-  DEFAULT_SEEDS,
 };

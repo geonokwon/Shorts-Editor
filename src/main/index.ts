@@ -5,7 +5,6 @@ import { registerSettingsHandlers } from './ipc/settings';
 import { registerProjectsHandlers } from './ipc/projects';
 import { registerAnalysisHandlers } from './ipc/analysis';
 import { registerKnowledgeHandlers } from './ipc/knowledge';
-import { ensureSeededOnFirstRun } from './services/knowledge';
 
 const isDev = !app.isPackaged;
 
@@ -67,13 +66,7 @@ app
     registerIpcHandlers();
     // settings 핸들러는 safeStorage 사용 → whenReady 이후 등록 (G-007)
     registerSettingsHandlers();
-    // knowledge: userData/knowledge 시드 복사 + CRUD 핸들러
-    // 시드 복사는 best-effort — 실패해도 앱은 떠야 함 (사용자가 수동으로 복원 가능).
-    try {
-      await ensureSeededOnFirstRun();
-    } catch (err) {
-      console.warn('지침 시드 복사 실패 (계속 진행):', err);
-    }
+    // knowledge: 사용자가 UI로 직접 .md/.json 업로드. 시드/기본값 없이 빈 상태로 시작.
     registerKnowledgeHandlers();
     // analysis 파이프라인은 settings/projects/knowledge 모두 의존 → 마지막에 등록
     registerAnalysisHandlers();

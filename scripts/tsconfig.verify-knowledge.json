@@ -20,7 +20,7 @@
     "verify-knowledge.ts",
     "../src/main/services/knowledge.ts",
     "../src/main/prompts/builder.ts",
-    "../src/main/prompts/defaults-seed.ts",
+    
     "../src/shared/knowledge.ts",
     "../src/shared/analysis.ts",
     "../src/shared/types.ts"

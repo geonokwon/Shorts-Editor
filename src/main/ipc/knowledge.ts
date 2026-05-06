@@ -11,7 +11,6 @@ import {
   listKnowledge,
   readKnowledge,
   renameKnowledge,
-  restoreDefaults,
   updateKnowledge,
   uploadKnowledge,
 } from '../services/knowledge';
@@ -59,7 +58,6 @@ export function registerKnowledgeHandlers(): void {
     updateKnowledge(name, content),
   );
   registerHandler('knowledge:delete', (name) => deleteKnowledge(name));
-  registerHandler('knowledge:restoreDefaults', (mode) => restoreDefaults(mode));
   registerHandler('knowledge:openFolder', async () => {
     const path = knowledgeRoot();
     // openPath는 실패 시 비어있지 않은 string(에러 메시지) 반환.

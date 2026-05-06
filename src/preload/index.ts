@@ -107,7 +107,6 @@ const knowledge: KnowledgeApi = {
     invokeKnowledge('knowledge:rename', oldName, newName),
   update: (name, content) => invokeKnowledge('knowledge:update', name, content),
   delete: (name) => invokeKnowledge('knowledge:delete', name),
-  restoreDefaults: (mode) => invokeKnowledge('knowledge:restoreDefaults', mode),
   openFolder: () => invokeKnowledge('knowledge:openFolder'),
 };
 
