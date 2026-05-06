@@ -26,6 +26,51 @@
 
 ---
 
+## 2026-05-06 - M6 + S6 화면 구현 (frontend)
+- 상태: 완료 (analysis IPC는 architect 브랜치 머지 대기)
+- 마일스톤: M5(S6) + M6(S1/S2)
+- worktree: `.claude/worktrees/agent-a6341c845fe7624e0` (브랜치 `feature/m6-screens`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/renderer/src/screens/S1Main.tsx` (480줄) — 드롭존 + ShortsOptions 폼 + 재진입 prefill
+    - `src/renderer/src/screens/S2Analyze.tsx` (340줄) — 단계별 진행 + 에러/취소/재시도 + IPC 미가용 안내
+    - `src/renderer/src/screens/S6Projects.tsx` (220줄) — 프로젝트 목록 + 빈 상태 + 삭제 + focus 새로고침
+    - `src/renderer/src/screens/PlaceholderScreen.tsx` (35줄) — S3/S4/S5 자리표시
+    - `src/renderer/src/components/AppShell.tsx` (60줄) — 공통 헤더 셸
+    - `src/renderer/src/components/StatusBadge.tsx` (30줄) — 상태 뱃지 + 진행 중 펄스
+    - `src/renderer/src/components/PillGroup.tsx` (40줄) — pill 라디오 그룹
+    - `src/renderer/src/lib/time.ts` (50줄) — humanizeRelative / formatDuration / formatBytes
+    - `src/renderer/src/lib/status.ts` (75줄) — STATUS_META + routeForStatus
+    - `src/renderer/src/lib/analysis-ipc.ts` (60줄) — analysis 채널 로컬 타입 (architect 브랜치 머지 시 정렬 예정)
+  - 수정:
+    - `src/renderer/src/App.tsx` — RootRedirect (key X→온보딩 / 0개→메인 / ≥1개→목록) + 라우트 7개 등록
+    - `src/renderer/src/index.css` — `@theme` 블록 (canvas/ink/accent 팔레트, mono 폰트, drop-pulse/shimmer 애니메이션, scrollbar)
+    - `harness/FEATURE_LIST.md` (M5 5/5, M6 5/6, 전체 47/82)
+- 작업 내용:
+  - **디자인 시스템**: Tailwind v4 `@theme` 블록으로 `canvas/canvas-soft/canvas-raised/line/line-soft/ink/ink-soft/ink-faint/accent(amber)/accent-hot/accent-deep/cool/danger/success` 팔레트 정의. 기본 zinc 대신 따뜻한 호박색(`#f59e0b`) 액센트 — 일반적 "AI 그린" 회피.
+  - **타이포그래피**: 한국어 본문에 `kr-body` 클래스 (line-height 1.75 + word-break: keep-all). 헤더는 tracking-tight, 코드/숫자는 mono. `JetBrains Mono`/`SF Mono` 폴백.
+  - **S6**: 행 단위 리스트(카드 그리드보다 정보 밀도 높음). 썸네일은 첫 글자 그라디언트(추후 ffmpeg 썸네일로 교체 가능 자리). 빈 상태는 캔버스 점 패턴(canvas-grid) + 큰 CTA. focus 이벤트로 자동 새로고침.
+  - **S1**: 좌측 드롭존(canvas-grid 점 텍스처 + drop-pulse 애니메이션) + 우측 옵션 그리드. 옵션은 PillGroup 5개 + 슬라이더(maxSegments) + 텍스트(excludeKeywords). 영상 메타데이터는 HTMLVideoElement.preload='metadata'로 추출. 재진입(`/projects/:id/main`)은 기존 옵션 prefill.
+  - **S2**: 큰 % 카운터 + gradient progress bar (deep→accent→hot) + shimmer 오버레이 + 7단계 stepped list. 단계별 한국어 라벨(STAGE_LABEL). `analysis` 채널 미존재 시 안내 화면 분기. 이벤트는 `payload.projectId === id` 필터링 후 반응. 완료 시 `/projects/:id/edit`로 자동 이동.
+  - **분석 IPC 가드**: `getAnalysisApi()` 헬퍼로 `window.api.analysis` 옵셔널 접근. preload에 채널 없으면 S2가 "분석 시스템이 아직 준비되지 않았습니다" 안내 화면 표시 — 머지 후 자동 활성화.
+  - **라우팅**: HashRouter 유지. 루트(`/`) → settings + projects 동시 fetch → 분기. `/main`(신규) + `/projects/:id/main`(재진입) 모두 S1Main.
+- 검증:
+  - `npm install` ✓
+  - `npm run typecheck` ✓ (에러 0)
+  - `npm run build` ✓ (renderer 640.73 KB / CSS 34.65 KB — `@theme` 색상 토큰 정상 컴파일)
+  - 수동 검증은 머지 후 실 환경에서 (npm run dev)
+- 의존성:
+  - `package.json` 변경 없음. zustand 도입 보류 — 화면 간 공유 상태 없음(컴포넌트 로컬 + props로 충분).
+  - `ADDITIONAL_DEPS_REQUESTED`: 없음
+- 머지 시 정렬 필요:
+  - architect의 `feature/analysis-ipc` 브랜치가 `window.api.analysis`를 노출하면 자동 활성화. 타입 불일치 시 `src/renderer/src/lib/analysis-ipc.ts`를 shared로 이동하거나 import 경로 변경.
+- 다음 단계:
+  - architect 브랜치 머지 → 실 IPC 흐름 테스트
+  - M7(S3 검토/수정 화면) — placeholder 자리에 실제 편집기 구현
+  - M9(S4 처리 + S5 결과)
+
+---
+
 ## 2026-05-06 - M8 ASS 자막 생성
 - 상태: 완료
 - 시작: 2026-05-06
