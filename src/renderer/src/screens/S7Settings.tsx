@@ -7,7 +7,7 @@ export default function S7Settings() {
   const [editingKey, setEditingKey] = useState(false);
   const [newKey, setNewKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
 
   async function refresh() {
     const res = await window.api.settings.getSnapshot();
@@ -20,7 +20,7 @@ export default function S7Settings() {
 
   async function handleSaveKey() {
     if (!newKey.trim()) {
-      setMessage('API 키가 비어 있습니다.');
+      setMessage({ kind: 'error', text: 'API 키가 비어 있습니다.' });
       return;
     }
     setBusy(true);
@@ -29,17 +29,17 @@ export default function S7Settings() {
       const validation = await window.api.settings.validateKey(newKey);
       if (!validation.success || !validation.data?.ok) {
         const reason = validation.success && validation.data ? validation.data.error : validation.error;
-        setMessage(`검증 실패: ${reason ?? '알 수 없는 오류'}`);
+        setMessage({ kind: 'error', text: `검증 실패: ${reason ?? '알 수 없는 오류'}` });
         return;
       }
       const save = await window.api.settings.saveApiKey(newKey);
       if (!save.success) {
-        setMessage(`저장 실패: ${save.error ?? '알 수 없는 오류'}`);
+        setMessage({ kind: 'error', text: `저장 실패: ${save.error ?? '알 수 없는 오류'}` });
         return;
       }
       setEditingKey(false);
       setNewKey('');
-      setMessage('키가 갱신되었습니다.');
+      setMessage({ kind: 'info', text: '키가 갱신되었습니다.' });
       await refresh();
     } finally {
       setBusy(false);
@@ -52,10 +52,10 @@ export default function S7Settings() {
     try {
       const res = await window.api.settings.clearApiKey();
       if (!res.success) {
-        setMessage(`삭제 실패: ${res.error ?? '알 수 없는 오류'}`);
+        setMessage({ kind: 'error', text: `삭제 실패: ${res.error ?? '알 수 없는 오류'}` });
         return;
       }
-      setMessage('키를 삭제했습니다.');
+      setMessage({ kind: 'info', text: '키를 삭제했습니다.' });
       await refresh();
     } finally {
       setBusy(false);
@@ -67,7 +67,7 @@ export default function S7Settings() {
     if (!res.success || !res.data || res.data.canceled) return;
     const save = await window.api.settings.setOutputDir(res.data.dir);
     if (!save.success) {
-      setMessage(`출력 폴더 저장 실패: ${save.error ?? '알 수 없는 오류'}`);
+      setMessage({ kind: 'error', text: `출력 폴더 저장 실패: ${save.error ?? '알 수 없는 오류'}` });
       return;
     }
     await refresh();
@@ -75,34 +75,64 @@ export default function S7Settings() {
 
   if (!snapshot) {
     return (
-      <main className="min-h-screen bg-zinc-900 text-zinc-100 flex items-center justify-center">
-        <p className="text-sm text-zinc-400">설정 불러오는 중…</p>
+      <main className="min-h-screen flex items-center justify-center">
+        <p className="text-sm text-ink-faint kr-tight">설정 불러오는 중…</p>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-zinc-900 text-zinc-100 p-8">
-      <div className="mx-auto max-w-2xl space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">설정</h1>
-          <Link to="/" className="text-sm text-emerald-400 hover:underline">
-            ← 홈으로
+    <main className="relative min-h-screen p-10 overflow-hidden">
+      <div className="absolute inset-0 canvas-grid opacity-40" aria-hidden />
+      <div
+        className="absolute -top-40 right-0 w-[500px] h-[500px] rounded-full blur-3xl opacity-15 pointer-events-none"
+        style={{ background: 'radial-gradient(circle, var(--color-accent-deep), transparent 60%)' }}
+        aria-hidden
+      />
+
+      <div className="relative z-10 mx-auto max-w-2xl space-y-8">
+        <header className="flex items-end justify-between border-b border-line-soft pb-5">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-ink-faint mono mb-1">
+              S7 / SETTINGS
+            </p>
+            <h1 className="display text-3xl text-ink">설정</h1>
+          </div>
+          <Link
+            to="/"
+            className="text-sm text-ink-soft hover:text-accent kr-tight mono"
+          >
+            ← 홈
           </Link>
         </header>
 
-        <section className="rounded-lg border border-zinc-700 bg-zinc-800/50 p-6 space-y-4">
-          <h2 className="text-lg font-semibold">API 키</h2>
+        {/* API 키 */}
+        <section className="brass-edge warm-glow rounded-[var(--radius-card)] bg-canvas-soft p-6 space-y-4 card-rise">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-xs uppercase tracking-widest text-ink-faint mono">
+              Gemini API Key
+            </h2>
+            <span
+              className={`text-xs mono ${snapshot.apiKey.hasKey ? 'text-success' : 'text-warn'}`}
+            >
+              {snapshot.apiKey.hasKey ? '● 활성' : '○ 미설정'}
+            </span>
+          </div>
+
           {!editingKey ? (
-            <div className="space-y-3">
-              <p className="font-mono text-sm">
-                {snapshot.apiKey.hasKey ? snapshot.apiKey.maskedPreview : '(키가 설정되지 않음)'}
-              </p>
+            <>
+              <div className="rounded-md bg-canvas-sunk border border-line-soft px-3 py-2.5 mono text-sm">
+                {snapshot.apiKey.hasKey ? (
+                  <span className="text-ink">{snapshot.apiKey.maskedPreview}</span>
+                ) : (
+                  <span className="text-ink-faint">키가 설정되지 않음</span>
+                )}
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingKey(true)}
-                  className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-sm"
+                  className="px-4 py-2 rounded-md bg-canvas-raised border border-line hover:border-accent text-sm text-ink kr-tight"
                 >
                   {snapshot.apiKey.hasKey ? '키 변경' : '키 입력'}
                 </button>
@@ -111,15 +141,15 @@ export default function S7Settings() {
                     type="button"
                     onClick={handleClearKey}
                     disabled={busy}
-                    className="px-3 py-1.5 rounded-md bg-red-700 hover:bg-red-600 disabled:bg-zinc-700 text-sm"
+                    className="px-4 py-2 rounded-md border border-danger/30 hover:border-danger text-sm text-danger kr-tight disabled:opacity-50"
                   >
                     삭제
                   </button>
                 )}
               </div>
-            </div>
+            </>
           ) : (
-            <div className="space-y-3">
+            <>
               <input
                 type="password"
                 autoComplete="off"
@@ -128,14 +158,20 @@ export default function S7Settings() {
                 onChange={(e) => setNewKey(e.target.value)}
                 placeholder="AIza..."
                 disabled={busy}
-                className="w-full rounded-md bg-zinc-900 border border-zinc-700 px-3 py-2 font-mono text-sm"
+                autoFocus
+                className="w-full rounded-md bg-canvas-sunk border border-line px-3 py-2.5 mono text-sm focus:border-accent focus:outline-none disabled:opacity-50"
               />
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={handleSaveKey}
                   disabled={busy}
-                  className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-700 text-sm"
+                  className="px-4 py-2 rounded-md text-canvas font-semibold text-sm kr-tight disabled:opacity-50"
+                  style={{
+                    background: busy
+                      ? 'var(--color-line)'
+                      : 'linear-gradient(180deg, var(--color-accent-hot), var(--color-accent))',
+                  }}
                 >
                   {busy ? '검증 중…' : '검증 후 저장'}
                 </button>
@@ -146,32 +182,47 @@ export default function S7Settings() {
                     setNewKey('');
                   }}
                   disabled={busy}
-                  className="px-3 py-1.5 rounded-md bg-zinc-700 hover:bg-zinc-600 text-sm"
+                  className="px-4 py-2 rounded-md border border-line hover:border-line-hot text-sm text-ink-soft kr-tight disabled:opacity-50"
                 >
                   취소
                 </button>
               </div>
-            </div>
+            </>
           )}
         </section>
 
-        <section className="rounded-lg border border-zinc-700 bg-zinc-800/50 p-6 space-y-4">
-          <h2 className="text-lg font-semibold">출력 폴더</h2>
-          <p className="font-mono text-sm break-all">
-            {snapshot.outputDir ?? '(선택되지 않음)'}
-          </p>
+        {/* 출력 폴더 */}
+        <section className="brass-edge rounded-[var(--radius-card)] bg-canvas-soft p-6 space-y-4 card-rise delay-1">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-xs uppercase tracking-widest text-ink-faint mono">
+              Output Folder
+            </h2>
+          </div>
+          <div className="rounded-md bg-canvas-sunk border border-line-soft px-3 py-2.5 mono text-sm break-all">
+            {snapshot.outputDir ? (
+              <span className="text-ink-soft">{snapshot.outputDir}</span>
+            ) : (
+              <span className="text-ink-faint">선택되지 않음</span>
+            )}
+          </div>
           <button
             type="button"
             onClick={handlePickDir}
-            className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-sm"
+            className="px-4 py-2 rounded-md bg-canvas-raised border border-line hover:border-accent text-sm text-ink kr-tight"
           >
             폴더 변경
           </button>
         </section>
 
         {message && (
-          <div className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm text-zinc-300">
-            {message}
+          <div
+            className={`rounded-md px-3 py-2.5 text-sm kr-body card-rise border ${
+              message.kind === 'error'
+                ? 'bg-danger-soft/30 border-danger/40 text-danger'
+                : 'bg-canvas-soft border-accent/30 text-accent'
+            }`}
+          >
+            {message.text}
           </div>
         )}
       </div>

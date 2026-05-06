@@ -1,25 +1,55 @@
 @import "tailwindcss";
 
-@theme {
-  --color-canvas: #18181b;
-  --color-canvas-soft: #1f1f23;
-  --color-canvas-raised: #26262b;
-  --color-line: #3a3a40;
-  --color-line-soft: #2a2a30;
-  --color-ink: #f4f4f5;
-  --color-ink-soft: #a1a1aa;
-  --color-ink-faint: #71717a;
-  --color-accent: #f59e0b;
-  --color-accent-hot: #fb923c;
-  --color-accent-deep: #b45309;
-  --color-cool: #22d3ee;
-  --color-cool-soft: #155e75;
-  --color-danger: #f87171;
-  --color-success: #34d399;
+/* ──────────────────────────────────────────────────────────
+   Design system — "장인의 작업대" (craftsperson workbench)
+   따뜻한 다크 톤 + brass amber 액센트. 솔로 크리에이터의 도구.
+   ────────────────────────────────────────────────────────── */
 
-  --font-display: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+@theme {
+  /* Canvas (warm dark surfaces — pure zinc 회피, 미세한 갈색조) */
+  --color-canvas: #19171a;
+  --color-canvas-soft: #211e21;
+  --color-canvas-raised: #2a2628;
+  --color-canvas-sunk: #131113;
+
+  /* Lines & borders */
+  --color-line: #3d3739;
+  --color-line-soft: #2c2729;
+  --color-line-hot: #4a3f2c;
+
+  /* Ink (text) */
+  --color-ink: #f5f1ec;
+  --color-ink-soft: #b3a89f;
+  --color-ink-faint: #76695f;
+
+  /* Accent: brass — 평범한 amber보다 깊고 따뜻 */
+  --color-accent: #d99441;
+  --color-accent-hot: #e8a850;
+  --color-accent-deep: #8a5a1f;
+  --color-accent-glow: rgba(217, 148, 65, 0.22);
+
+  /* Secondary cool (status: analyzing/processing) */
+  --color-cool: #79b4c4;
+  --color-cool-soft: #2d4a52;
+
+  /* Semantic */
+  --color-danger: #d97070;
+  --color-danger-soft: #4a1f1f;
+  --color-success: #7fb88f;
+  --color-warn: #e0b85a;
+
+  /* Typography — Pretendard (한국어) + display 위계 분리 */
+  --font-display: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Menlo', 'Consolas', monospace;
+
+  /* Custom radii — 1-2px 단위로 fine-tune */
+  --radius-card: 14px;
+  --radius-pill: 999px;
 }
+
+/* ──────────────────────────────────────────────────────────
+   Base
+   ────────────────────────────────────────────────────────── */
 
 html,
 body,
@@ -33,22 +63,89 @@ body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'ss01', 'ss02', 'cv01', 'cv02', 'cv11';
+  letter-spacing: -0.005em;
 }
 
-/* Korean reads better with extra leading */
+/* 한국어 본문은 leading 더 넉넉히 + word-break 보존 */
 .kr-body {
   line-height: 1.75;
   word-break: keep-all;
+  letter-spacing: 0;
 }
 
-/* Subtle dotted texture for empty/canvas areas */
+.kr-tight {
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+/* Display 헤더 — letter-spacing tight + 무게감 */
+.display {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+/* 숫자/경로/키 — mono + tabular */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Textures & atmosphere
+   ────────────────────────────────────────────────────────── */
+
+/* 미세한 점 패턴 — 빈 캔버스/드롭존용 */
 .canvas-grid {
   background-image:
-    radial-gradient(rgba(244, 244, 245, 0.04) 1px, transparent 1px);
-  background-size: 16px 16px;
+    radial-gradient(rgba(245, 241, 236, 0.045) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
-/* Scrollbar */
+/* film grain — body 전체에 깔리는 미세한 노이즈. CSS-only SVG mask */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/></svg>");
+}
+
+/* 카드 위에 띄울 미세한 vignette 광원 — 우상단 */
+.warm-glow {
+  position: relative;
+}
+.warm-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    600px circle at 90% -10%,
+    var(--color-accent-glow) 0%,
+    transparent 55%
+  );
+  border-radius: inherit;
+}
+
+/* 가는 brass 보더 — 카드 강조용 */
+.brass-edge {
+  border: 1px solid var(--color-line);
+  box-shadow:
+    inset 0 1px 0 rgba(245, 241, 236, 0.04),
+    0 1px 0 rgba(0, 0, 0, 0.4);
+}
+
+/* ──────────────────────────────────────────────────────────
+   Scrollbar
+   ────────────────────────────────────────────────────────── */
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -62,38 +159,78 @@ body {
   border: 2px solid var(--color-canvas);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-line-soft);
+  background: var(--color-accent-deep);
 }
 
-/* Drop zone pulse */
+/* ──────────────────────────────────────────────────────────
+   Motion
+   ────────────────────────────────────────────────────────── */
+
 @keyframes drop-pulse {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
 }
 .drop-pulse {
-  animation: drop-pulse 2.4s ease-in-out infinite;
+  animation: drop-pulse 2.6s ease-in-out infinite;
 }
 
-/* Marquee progress shimmer for indeterminate states */
 @keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(110%); }
+}
+.shimmer-bar {
+  position: relative;
+  overflow: hidden;
 }
 .shimmer-bar::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(245, 158, 11, 0.35) 50%,
-    transparent 100%
+    100deg,
+    transparent 20%,
+    rgba(232, 168, 80, 0.42) 50%,
+    transparent 80%
   );
-  animation: shimmer 1.6s ease-in-out infinite;
+  animation: shimmer 1.8s ease-in-out infinite;
 }
 
-/* Focus ring */
+/* 카드 진입 시 stagger fade-up */
+@keyframes card-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.card-rise {
+  animation: card-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 정해진 stagger delay — 데이터 indexed loop에서 사용 */
+.delay-1 { animation-delay: 60ms; }
+.delay-2 { animation-delay: 120ms; }
+.delay-3 { animation-delay: 180ms; }
+.delay-4 { animation-delay: 240ms; }
+.delay-5 { animation-delay: 300ms; }
+
+/* 상태 뱃지 펄스 */
+@keyframes badge-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--color-accent-glow); }
+  50% { box-shadow: 0 0 0 6px transparent; }
+}
+.badge-pulse {
+  animation: badge-pulse 1.8s ease-out infinite;
+}
+
+/* ──────────────────────────────────────────────────────────
+   Focus
+   ────────────────────────────────────────────────────────── */
+
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 인풋 / 버튼 공통 transition */
+button, input, a {
+  transition: background-color 150ms, border-color 150ms, color 150ms, transform 150ms;
 }
