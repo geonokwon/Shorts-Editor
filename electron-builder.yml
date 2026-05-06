@@ -9,6 +9,7 @@ files:
   - "!**/.DS_Store"
 asarUnpack:
   - resources/**
+  - "**/node_modules/ffmpeg-static/**"
 mac:
   category: public.app-category.video
   target:

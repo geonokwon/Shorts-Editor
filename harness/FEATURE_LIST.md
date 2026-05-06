@@ -43,16 +43,16 @@
 
 ## M3: ffmpeg 모듈
 
-- 🔴 `ffmpeg-static` + `fluent-ffmpeg` 통합
-- 🔴 `compressForAnalysis(input, output)` 함수
-- 🔴 `cutSegment(input, start, end, output)` 함수
-- 🔴 `concatClips(clips[], output)` 함수
-- 🔴 `convertToVertical(input, output)` 함수
-- 🔴 `burnSubtitles(input, ass, output)` 함수
-- 🔴 진행률 콜백 처리
-- 🔴 단위 검증 (테스트 영상으로)
+- 🟢 `ffmpeg-static` + `fluent-ffmpeg` 통합 (G-006 asarUnpack 적용)
+- 🟢 `compressForAnalysis(input, output)` 함수
+- 🟢 `cutSegment(input, start, end, output)` 함수 (fast `-c copy` + `precise` 재인코딩)
+- 🟢 `concatClips(clips[], output)` 함수 (concat demuxer)
+- 🟢 `convertToVertical(input, output)` 함수 (중앙 크롭 → 1080×1920)
+- 🟢 `burnSubtitles(input, ass, output)` 함수
+- 🟢 진행률 콜백 처리
+- 🟢 단위 검증 (`scripts/verify-ffmpeg.ts` lavfi 더미 영상으로 5/5 통과)
 
-**완료 조건**: 모든 함수가 독립적으로 동작
+**완료 조건**: 모든 함수가 독립적으로 동작 ✓
 
 ---
 
@@ -187,7 +187,7 @@
 | 사전 준비 | 🟢 1/1 | 기획 문서 완료 |
 | M1 셋업 | 🟢 7/7 | 완료 (electron-vite, ADR #008) |
 | M2 API 키 | 🟢 8/8 | 완료 (IPCMap 패턴 + HashRouter) |
-| M3 ffmpeg | 🔴 0/8 | |
+| M3 ffmpeg | 🟢 8/8 | 완료 (verify-ffmpeg.ts 5/5 통과) |
 | M4 Gemini | 🔴 0/7 | |
 | M5 프로젝트 | 🔴 0/5 | |
 | M6 메인/분석 | 🔴 0/6 | |
