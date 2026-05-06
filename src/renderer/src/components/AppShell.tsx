@@ -19,7 +19,7 @@ export default function AppShell({ children, rightSlot, bleed }: AppShellProps) 
 
   return (
     <div className="flex flex-col min-h-screen bg-canvas text-ink">
-      <header className="flex items-center justify-between border-b border-line-soft px-6 py-3">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line-soft bg-canvas/85 backdrop-blur-md px-6 py-3">
         <Link to="/projects" className="flex items-center gap-2 group">
           <span
             className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-accent text-canvas font-bold tracking-tight"
