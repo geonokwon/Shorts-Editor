@@ -363,6 +363,59 @@ function isoForFilename(iso: string): string {
 **원인**: `path.join(root, userInput)`은 `..` 정상화로 root 밖으로 빠져나갈 수 있음
 
 **해결**: 서비스 진입점에서 id 형식 검증. `/^[a-zA-Z0-9_-]+$/`만 허용 (UUID 호환). 스냅샷 파일명도 `..`/`/`/`\` 포함 시 거부.
+---
+
+## ASS 자막 관련
+
+### G-801. ASS 색상 형식은 BGR (반전 주의)
+**증상**: 노란색으로 지정했는데 다른 색으로 표시됨
+
+**원인**: ASS 색상 형식은 `&HAABBGGRR` (BGR 순서). RGB와 반대.
+노란색(Yellow) = R:255, G:255, B:0 → `&H00FFFF&` (B=00, G=FF, R=FF)
+
+**해결**: 색상 지정 시 RGB 순서 뒤집기
+```
+흰색: &H00FFFFFF (BGR: FF FF FF)
+검은: &H00000000
+노란: &H00FFFF&  (B=00, G=FF, R=FF)  ← 흔히 헷갈림
+빨간: &H000000FF (B=00, G=00, R=FF)
+```
+
+### G-802. ASS 시간 형식 H:MM:SS.cc (센티초, 밀리초 아님)
+**증상**: 자막 타이밍이 10배 빠르거나 느림
+
+**원인**: ASS는 1/100초(센티초) 단위. 밀리초로 착각하면 10배 오차.
+
+**해결**: `secondsToAssTime(sec)` 함수 사용. 직접 구현 시:
+```typescript
+const totalCs = Math.round(seconds * 100);  // 밀리초 아님!
+const cc = totalCs % 100;
+```
+
+### G-803. ffmpeg ass 필터에서 한글 폰트 못 찾음
+**증상**: 자막에 한글 □□□ 또는 빈칸으로 표시 (G-302 참조)
+
+**추가 원인**: macOS에서 시스템 폰트 경로를 fontconfig가 못 찾는 경우 있음.
+
+**해결 우선순위**:
+1. ASS 스타일에 정확한 폰트명 명시 (`Apple SD Gothic Neo`)
+2. 여전히 안 되면 fontsdir 옵션으로 폰트 경로 명시
+3. 폰트 번들링 (M11에서 처리 예정)
+
+```bash
+# fontsdir 명시 방법
+ffmpeg -i input.mp4 -vf "ass=subs.ass:fontsdir=/System/Library/Fonts" output.mp4
+```
+
+### G-804. ASS highlight 스타일에서 강조 단어 공백 처리
+**증상**: "정말대박이다"에서 "대박" 강조 시 공백 없이 붙어서 나옴
+
+**원인**: emphasis 단어 치환 시 앞뒤 공백을 별도 토큰으로 보존하지 않으면 공백이 사라짐.
+
+**해결**: `text.split(/(\s+)/)` 방식으로 공백 구분자도 토큰에 포함시킴.
+```typescript
+const tokens = text.split(/(\s+)/); // 공백 토큰도 보존
+```
 
 ---
 

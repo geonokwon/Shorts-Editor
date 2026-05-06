@@ -26,6 +26,46 @@
 
 ---
 
+## 2026-05-06 - M8 ASS 자막 생성
+- 상태: 완료
+- 시작: 2026-05-06
+- 종료: 2026-05-06
+- 마일스톤: M8
+- 영향 받은 파일:
+  - 새로 생성: `src/main/services/ass.ts`
+  - 새로 생성: `src/main/services/ass-styles.ts`
+  - 새로 생성: `scripts/verify-ass.ts`
+  - 새로 생성: `scripts/tsconfig.scripts.json`
+  - 수정: `harness/FEATURE_LIST.md` (M2/M3/M4/M8 상태 업데이트)
+  - 수정: `harness/GOTCHAS.md` (G-801~G-804 추가)
+- 작업 내용:
+  - `generateAss(subtitles, opts)` → ASS 문자열 생성 함수 구현
+  - `writeAssFile(subtitles, opts, path)` → 파일 쓰기 편의 함수 구현
+  - 3가지 스타일 분기: simple/highlight/karaoke
+  - 강조 단어 처리: `\c&H00FFFF&` 인라인 색상 오버라이드 (노란색)
+  - 위치별 스타일: top(alignment=8,marginV=80), center(5,0), bottom(2,120)
+  - 한글 폰트 자동 선택: macOS=Apple SD Gothic Neo, Windows=Malgun Gothic, Linux=Noto Sans CJK KR
+  - 카라오케 폴백: Gemini가 단어별 타이밍 미제공 시 전체 라인 단일 \k
+  - ASS 특수문자 이스케이프: {}, \n → \N
+  - verify-ass.ts: 38개 단위 테스트 전체 통과
+  - e2e 번인 테스트: 1080x1920 검정 영상에 ASS 적용 → 39.1KB 출력 정상
+- 검증:
+  - npm run typecheck 통과 (에러 0)
+  - npm run build 통과
+  - scripts/verify-ass.ts 38/38 PASS
+  - e2e: /tmp/black_subtitled.mp4 생성 (39.1 KB)
+- 새로 추가된 GOTCHAS:
+  - G-801: ASS 색상 형식 BGR (반전 주의)
+  - G-802: ASS 시간 형식 센티초 (밀리초 아님)
+  - G-803: 한글 폰트 못 찾음 (fontsdir 해결책 추가)
+  - G-804: highlight 스타일 공백 토큰 처리
+- 의사결정:
+  - highlight 강조: 별도 라인 분리 대신 인라인 \c 방식 선택 (타이밍 관리 단순)
+  - 카라오케: Gemini 단어 타이밍 없으므로 전체 \k 폴백. buildKaraokeText() 미래 확장용 export
+  - 폰트 번들: M8에서는 시스템 폰트 사용. 번들링은 M11 예정.
+- 다음 단계:
+  - M9 파이프라인 통합 (ass.ts의 generateAss/writeAssFile 호출)
+
 ## 예시 항목 (이 위로 새 작업 추가)
 
 ## 2026-05-06 - M2 API 키 + 설정 시스템 구현
