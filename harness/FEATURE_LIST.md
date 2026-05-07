@@ -98,38 +98,46 @@
 
 ## M7: 검토/수정 화면 ⭐ (가장 큰 마일스톤)
 
-### 비디오 영역
-- 🔴 VideoPreview 컴포넌트
-- 🔴 useVideoTime 훅 (시간 동기화)
-- 🔴 재생/정지/탐색 컨트롤
+### Wave 1 — 핵심 편집 (구현 완료, 2026-05-07)
 
-### 구간 편집
-- 🔴 SegmentList
-- 🔴 SegmentCard 기본 표시
-- 🔴 시간 조정 컨트롤 (◄ ►)
-- 🔴 직접 시간 입력
-- 🔴 ▶ 구간 재생
-- 🔴 추가 / 삭제
-- 🔴 드래그앤드롭 순서 변경 (@dnd-kit)
-- 🔴 AI 이유 표시
+#### 비디오 영역
+- 🟢 VideoPreview 컴포넌트 (HTML5 video + 컨트롤 + zustand store 연동)
+- 🟢 currentTime 동기화 (timeupdate → store)
+- 🟢 재생/정지/탐색 컨트롤 + 구간 재생 (`playRange`)
 
-### 자막 편집
-- 🔴 SubtitleList
-- 🔴 SubtitleCard 기본 표시
-- 🔴 텍스트 입력 + 글자 수 카운터
-- 🔴 강조 칩 추가/제거
-- 🔴 위치 선택 (top/center/bottom)
-- 🔴 시간 조정
-- 🔴 추가 / 삭제 / 순서 변경
+#### 구간 편집
+- 🟢 SegmentList
+- 🟢 SegmentCard 기본 표시
+- 🟢 시간 조정 컨트롤 (◄ ►, 0.1초 단위)
+- 🟢 직접 시간 입력 (TimeInput, MM:SS.s 검증 + 자동 복구)
+- 🟢 ▶ 구간 재생 (video.playRange로 자동 정지)
+- 🟢 추가 / 삭제 (인라인 확인)
+- 🟢 ↑↓ 순서 변경 버튼
+- 🟢 AI 이유 표시 + 직접 수정
 
-### 통합
+#### 자막 편집
+- 🟢 SubtitleList
+- 🟢 SubtitleCard 기본 표시
+- 🟢 텍스트 입력 + 글자 수 카운터 (12자 권장 / 50자 hard limit)
+- 🟢 강조 칩 추가/제거 (EmphasisChips, 자막 텍스트 포함 여부 시각 표시)
+- 🟢 위치 선택 (top/center/bottom, PillGroup 재사용)
+- 🟢 시간 조정 (출력 영상 기준 + 원본 보조 표기)
+- 🟢 추가 / 삭제 / 순서 변경 (↑↓)
+
+#### 통합
+- 🟢 자동 저장 (debounce 1초, 진행 중 중복 호출 무시)
+- 🟢 "원본 복원" 기능 (Modal 확인 + saveEdit으로 history 보존)
+- 🟢 처리 시작 버튼 → /projects/:id/process (dirty면 즉시 저장 후 이동)
+- 🟢 시간축 변환 lib (renderer-side `originalToOutputTime`/`outputToOriginalTime`)
+- 🟢 zustand 편집 스토어 (mutator + 저장 phase 관리)
+
+### Wave 2 — 다음 (미착수)
 - 🔴 Timeline 미니맵 (SVG)
-- 🔴 자동 저장 (debounce 1초)
+- 🔴 @dnd-kit 드래그앤드롭 순서 변경 (Wave 1은 ↑↓ 버튼)
+- 🔴 빠른 미리보기 (ffmpeg `-c copy` 합본)
 - 🔴 키보드 단축키 (Space, J/K/L, Cmd+S, Cmd+Z)
-- 🔴 "원본 복원" 기능
-- 🔴 빠른 미리보기 (구간만 ffmpeg `-c copy`)
 
-**완료 조건**: AI 결과 자유롭게 수정 가능, 미리보기로 흐름 확인
+**완료 조건**: AI 결과 자유롭게 수정 가능, 미리보기로 흐름 확인 (Wave 2 통합 후)
 
 ---
 
@@ -213,7 +221,7 @@
 | M4 Gemini | 🟢 8/8 | 완료 (zod + 시간축 + 프롬프트 조립) |
 | M5 프로젝트 | 🟢 5/5 | S6 UI 추가 완료 |
 | M6 메인/분석 | 🟢 6/6 | UI + 분석 IPC 통합 완료 |
-| M7 편집기 ⭐ | 🔴 0/19 | 가장 큰 마일스톤 |
+| M7 편집기 ⭐ | 🟡 19/23 | Wave 1 완료 (S3 구간/자막/자동저장/원본복원). Wave 2 남음 (미니맵, dnd, 미리보기, 단축키) |
 | M8 자막 | 🟢 5/5 | 완료 (38 unit tests + e2e 번인) |
 | M9 파이프라인 | 🔴 0/5 | |
 | M10 UX | 🔴 0/6 | |

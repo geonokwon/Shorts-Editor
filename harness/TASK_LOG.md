@@ -26,6 +26,54 @@
 
 ---
 
+## 2026-05-07 - M7 Wave 1: 검토/수정 화면 (S3) 구현
+
+- 상태: 완료
+- 시작: 2026-05-07
+- 종료: 2026-05-07
+- 마일스톤: M7 Wave 1
+- worktree: `.claude/worktrees/agent-a18390d6f1596cbd5` (브랜치 `feature/m7-editor-wave1`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/renderer/src/lib/time-axis.ts` — 시간 포맷/파싱 + 시간축 변환 (G-601 렌더러 복제)
+    - `src/renderer/src/store/editor.ts` — zustand 편집 스토어 (bundle/edit/dirty/savePhase + mutator)
+    - `src/renderer/src/components/editor/TimeInput.tsx` — MM:SS.s 입력 + ◄ ► 0.1초 미세조정
+    - `src/renderer/src/components/editor/PositionSelector.tsx` — top/center/bottom (PillGroup 래퍼)
+    - `src/renderer/src/components/editor/EmphasisChips.tsx` — 강조 단어 칩 추가/제거
+    - `src/renderer/src/components/editor/VideoPreview.tsx` — HTML5 video + 컨트롤 + playRange API (forwardRef)
+    - `src/renderer/src/components/editor/SegmentCard.tsx` — 구간 카드 (시간/이유/▶/↑↓/✕)
+    - `src/renderer/src/components/editor/SegmentList.tsx` — 구간 목록 + 추가
+    - `src/renderer/src/components/editor/SubtitleCard.tsx` — 자막 카드 (텍스트/시간/강조/위치)
+    - `src/renderer/src/components/editor/SubtitleList.tsx` — 자막 목록 + 활성 자막 강조
+    - `src/renderer/src/components/editor/RestoreOriginalButton.tsx` — 원본 복원 + Modal 확인
+    - `src/renderer/src/components/editor/useAutoSave.ts` — debounce 1초 자동 저장 훅 + flushAutoSave
+    - `src/renderer/src/screens/S3Editor.tsx` — 메인 편집 화면 (좌 비디오 / 우 탭)
+  - 수정:
+    - `src/renderer/src/App.tsx` — `/projects/:id/edit` 라우트를 `<S3Editor />`로 교체
+    - `harness/FEATURE_LIST.md` — M7 Wave 1 항목 19개 🟢, Wave 2 4개 🔴 분리. 19/23.
+- 작업 내용:
+  - **컴포넌트 분리 가이드 준수**: 각 파일 250줄 이내. S3Editor.tsx는 ready/loading/error 분기 외 sub-component(SaveIndicator, ActionBar, TabSwitcher) 인라인.
+  - **시간축 처리 (G-601)**: segments는 원본 영상 기준, subtitles는 출력 영상 기준. 렌더러 lib에 `originalToOutputTime`/`outputToOriginalTime`을 main의 utils와 동일한 시맨틱으로 복제하되 throw 대신 null 반환. SubtitleCard는 출력→원본 보조 표기로 사용자 인지 도움.
+  - **VideoPreview**: `forwardRef`로 명령형 API(`seek`/`playRange`/`play`/`pause`) 노출. 구간 ▶ 버튼은 `playRange(start, end)` 호출 → timeupdate에서 종료 시각 도달 시 자동 pause. file:// URL은 한글 경로 안전을 위해 `encodeURI`. webSecurity는 default true이지만 dev에선 일부 브라우저 정책상 file://가 막힐 수 있음 — onError로 사용자에게 경로 표시.
+  - **자동 저장**: `useAutoSave` 훅이 `dirty + edit` 변화 관찰 → 1초 debounce → `window.api.projects.saveEdit` 호출. 진행 중 새 변경 들어오면 inFlight id로 결과 무시하고 새 호출 시작. 실패 시 토스트.
+  - **원본 복원**: `bundle.analysis`를 `saveEdit`으로 다시 저장(=edit.json 덮어쓰기 + history 자동 스냅샷). 성공 시 store의 `applyAnalysisAsEdit`로 즉시 메모리 반영. 변경 이력은 백엔드 history에 보존된다고 모달에서 명시.
+  - **처리 시작 버튼**: dirty면 먼저 `flushAutoSave`로 즉시 저장 후 `/projects/:id/process`(M9 placeholder)로 이동. 저장 실패 시 토스트 + 이동 취소.
+  - **디자인 결정**: AppShell `bleed` 모드로 마진 직접 제어. 좌(비디오) sticky + 우(편집) 탭 레이아웃. 하단 sticky ActionBar로 "처리 시작" 노출. SaveIndicator는 우상단 작은 칩.
+- 자가 점검:
+  - `npm run typecheck` ✓ (node + web 둘 다)
+  - `npm run build` ✓ (out/main 41KB / out/renderer 763KB / 75 modules)
+  - 코드 경로 검증 (npm run dev은 띄우지 않음): 라우트 매칭 ✓, 모든 컴포넌트 props 정의 ✓, 비디오/스토어/IPC 흐름 ✓.
+  - 한국어 일관성: 존댓말 통일. "저장하기"/"처리 시작"/"원본 복원"/"되돌리시겠습니까" 등.
+- 발견한 이슈 / 보류:
+  - **Wave 2 (다음)**: Timeline SVG 미니맵 / @dnd-kit 드래그앤드롭 / ffmpeg 빠른 미리보기 / 키보드 단축키 — 모두 의도적 보류, FEATURE_LIST.md에 🔴.
+  - **dev에서 file:// 비디오 로드 검증 필요**: 본 worktree에서 `npm run dev` 실행은 하지 않음. webSecurity default true + dev 서버 origin 다름으로 인한 차단 가능성. onError 분기로 사용자 가이드 표시. 안 되면 `webPreferences.webSecurity: false` 토글 또는 custom `media://` 프로토콜 등록을 backend 에이전트에 요청 필요.
+  - **드래그앤드롭은 Wave 2**: ↑↓ 버튼만 제공.
+- 다음 단계:
+  - Wave 2: dnd, 미니맵, 단축키, ffmpeg 미리보기.
+  - 사용자 수동 검증: 분석 완료한 프로젝트로 `/projects/:id/edit` 진입 → 모든 편집 동작 확인.
+
+---
+
 ## 2026-05-06 - 지침(Knowledge) 시스템 리팩터
 
 - 상태: 완료

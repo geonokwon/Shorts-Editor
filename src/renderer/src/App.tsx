@@ -13,6 +13,7 @@ import type { KnowledgeApi } from '@shared/knowledge';
 import S0Onboarding from './screens/S0Onboarding';
 import S1Main from './screens/S1Main';
 import S2Analyze from './screens/S2Analyze';
+import S3Editor from './screens/S3Editor';
 import S6Projects from './screens/S6Projects';
 import S7Settings from './screens/S7Settings';
 import S8Knowledge from './screens/S8Knowledge';
@@ -121,16 +122,7 @@ export default function App() {
         <Route path="/main" element={<S1Main />} />
         <Route path="/projects/:id/main" element={<S1Main />} />
         <Route path="/projects/:id/analyze" element={<S2Analyze />} />
-        <Route
-          path="/projects/:id/edit"
-          element={
-            <PlaceholderScreen
-              screenId="S3"
-              title="검토/수정 화면"
-              subtitle="AI가 골라준 구간과 자막을 직접 편집하는 화면입니다. M7 작업으로 곧 활성화됩니다."
-            />
-          }
-        />
+        <Route path="/projects/:id/edit" element={<S3Editor />} />
         <Route
           path="/projects/:id/process"
           element={
