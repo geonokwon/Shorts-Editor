@@ -65,6 +65,10 @@ export interface ProjectsIPCMap {
     args: [id: string, filename: string];
     result: { id: string; restoredFrom: string };
   };
+  'projects:openFolder': {
+    args: [id: string];
+    result: { path: string };
+  };
 }
 
 export type ProjectsChannel = keyof ProjectsIPCMap;
@@ -101,4 +105,5 @@ export interface ProjectsApi {
     id: string,
     filename: string,
   ) => Promise<IpcResponse<{ id: string; restoredFrom: string }>>;
+  openFolder: (id: string) => Promise<IpcResponse<{ path: string }>>;
 }

@@ -53,6 +53,11 @@ export interface AnalyzeOptions {
   onProgress?: AnalysisProgressCallback;
   /** 다른 mimeType이 필요한 경우만 지정. 기본 video/mp4 */
   mimeType?: string;
+  /**
+   * 모델이 반환한 원본 텍스트(파싱 전)를 받음. 성공한 호출의 응답만 전달.
+   * 검증 실패→재시도 케이스는 마지막 성공 호출의 raw만 callback.
+   */
+  onRawResponse?: (raw: string) => void;
 }
 
 function stripMarkdownFence(text: string): string {
@@ -93,7 +98,7 @@ async function callGenerateAndValidate(
   fileUri: string,
   fileMimeType: string,
   prompt: string,
-): Promise<AnalysisResult> {
+): Promise<{ analysis: AnalysisResult; rawText: string }> {
   const response = await ai.models.generateContent({
     model: 'gemini-2.5-flash',
     contents: createUserContent([createPartFromUri(fileUri, fileMimeType), prompt]),
@@ -118,7 +123,7 @@ async function callGenerateAndValidate(
       `Gemini 응답이 JSON이 아닙니다: ${err instanceof Error ? err.message : '파싱 실패'}`,
     );
   }
-  return AnalysisResultSchema.parse(parsed);
+  return { analysis: AnalysisResultSchema.parse(parsed), rawText };
 }
 
 /**
@@ -154,19 +159,22 @@ export async function analyzeVideo(
     }
 
     opts.onProgress?.({ stage: 'analyzing', message: '분석 호출 중' });
+    let result: { analysis: AnalysisResult; rawText: string };
     try {
-      return await callGenerateAndValidate(ai, file.uri, file.mimeType, prompt);
+      result = await callGenerateAndValidate(ai, file.uri, file.mimeType, prompt);
     } catch (firstErr) {
       // 1회 재시도 (G-202: 마크다운 fence나 일시적 형식 오류 대응)
       opts.onProgress?.({ stage: 'validating', message: '응답 검증 실패, 재시도 중' });
       try {
-        return await callGenerateAndValidate(ai, file.uri, file.mimeType, prompt);
+        result = await callGenerateAndValidate(ai, file.uri, file.mimeType, prompt);
       } catch (secondErr) {
         const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
         const secondMsg = secondErr instanceof Error ? secondErr.message : String(secondErr);
         throw new Error(`Gemini 응답 검증 실패 (재시도 포함): ${firstMsg} / ${secondMsg}`);
       }
     }
+    opts.onRawResponse?.(result.rawText);
+    return result.analysis;
   } finally {
     // 업로드 파일은 분석 끝나면 무조건 정리. 실패해도 무시.
     try {

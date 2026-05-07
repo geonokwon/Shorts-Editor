@@ -13,6 +13,7 @@ import { analyzeVideo } from './gemini';
 import {
   getProject,
   saveAnalysis,
+  saveAnalysisRaw,
   updateProjectStatus,
   __testing as projectsInternal,
 } from './projects';
@@ -227,7 +228,11 @@ export async function runAnalysis(
     hooks?.onStageEnter?.(currentStage);
     emitProgress(emitter, projectId, 'uploading', STAGE_RANGE.uploading.lower, '영상 업로드 중');
 
+    let geminiRawResponse: string | null = null;
     const analysisRaw = await deps.analyzeVideo(apiKey, compressedPath, prompt, {
+      onRawResponse: (raw) => {
+        geminiRawResponse = raw;
+      },
       onProgress: (p) => {
         // gemini.ts의 stage: uploading | processing | analyzing | validating
         // 단계 첫 진입 시 hooks.onStageEnter, percent는 단계 lower에 고정.
@@ -292,6 +297,15 @@ export async function runAnalysis(
     hooks?.onStageEnter?.(currentStage);
     emitProgress(emitter, projectId, 'saving', STAGE_RANGE.saving.lower, '결과 저장 중');
     await saveAnalysis(projectId, analysis);
+    // 원본 Gemini 응답 텍스트 별도 저장 (사용자 감사용 analysis.raw.txt)
+    if (geminiRawResponse) {
+      try {
+        await saveAnalysisRaw(projectId, geminiRawResponse);
+      } catch (err) {
+        // raw 저장 실패는 분석 자체 성공에 영향 없음. 로그만.
+        console.warn('analysis.raw.txt 저장 실패 (계속 진행):', err);
+      }
+    }
     // saveAnalysis 내부에서 status='analyzed'로 갱신됨
 
     // 7. done

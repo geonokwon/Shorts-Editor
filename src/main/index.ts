@@ -22,6 +22,9 @@ function createWindow(): void {
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
+      // 개인용 데스크탑 앱: 디스크의 임의 mp4 파일을 file://로 직접 로드해야 함.
+      // 렌더러는 외부 URL을 fetch하지 않으므로 위험 거의 없음.
+      webSecurity: false,
     },
   });
 

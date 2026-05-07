@@ -306,6 +306,16 @@ function S3EditorReady({
       bleed
       rightSlot={
         <div className="flex items-center gap-2 mr-2">
+          <button
+            type="button"
+            onClick={async () => {
+              await window.api.projects.openFolder(project.id);
+            }}
+            className="px-3 py-1.5 rounded-md bg-canvas-raised border border-line hover:border-accent hover:text-accent text-xs text-ink kr-tight"
+            title="analysis.json / analysis.raw.txt / edit.json 등이 있는 폴더 열기"
+          >
+            📂 원본 보기
+          </button>
           <RestoreOriginalButton
             hasAnalysis={!!bundle.analysis}
             onConfirm={onRestore}

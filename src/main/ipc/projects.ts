@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { ipcMain, shell } from 'electron';
 import type { IpcResponse } from '@shared/types';
 import type {
   ProjectsArgs,
@@ -10,6 +10,7 @@ import {
   deleteProject,
   getHistory,
   getProject,
+  getProjectFolder,
   listProjects,
   restoreFromHistory,
   saveAnalysis,
@@ -67,4 +68,10 @@ export function registerProjectsHandlers(): void {
   registerHandler('projects:restoreHistory', (id, filename) =>
     restoreFromHistory(id, filename),
   );
+  registerHandler('projects:openFolder', async (id) => {
+    const { path } = await getProjectFolder(id);
+    const err = await shell.openPath(path);
+    if (err) throw new Error(`폴더를 열 수 없습니다: ${err}`);
+    return { path };
+  });
 }

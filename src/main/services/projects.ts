@@ -278,6 +278,36 @@ export async function saveAnalysis(
   return { id };
 }
 
+/**
+ * Gemini 원본 응답(파싱 전 텍스트)을 프로젝트 폴더에 저장.
+ * 사용자 감사용 — `analysis.raw.txt`로 저장. projectDir이 id 형식 검증.
+ */
+export async function saveAnalysisRaw(
+  id: string,
+  rawText: string,
+): Promise<{ id: string }> {
+  const dir = projectDir(id); // id 형식 검증 + 경로 반환
+  if (!(await pathExists(projectJsonPath(id)))) {
+    throw new Error('프로젝트를 찾을 수 없습니다.');
+  }
+  await ensureDir(dir);
+  const target = join(dir, 'analysis.raw.txt');
+  // 단순 plain text 쓰기 (한 번만 호출되므로 atomic 불필요)
+  await writeFile(target, rawText, 'utf8');
+  return { id };
+}
+
+/**
+ * 프로젝트 폴더 절대 경로 반환 (UI에서 shell.openPath용).
+ */
+export async function getProjectFolder(id: string): Promise<{ path: string }> {
+  const dir = projectDir(id);
+  if (!(await pathExists(projectJsonPath(id)))) {
+    throw new Error('프로젝트를 찾을 수 없습니다.');
+  }
+  return { path: dir };
+}
+
 export async function saveEdit(
   id: string,
   edit: EditDecision,

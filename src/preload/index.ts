@@ -92,6 +92,7 @@ const projects: ProjectsApi = {
   getHistory: (id) => invokeProjects('projects:getHistory', id),
   restoreHistory: (id, filename) =>
     invokeProjects('projects:restoreHistory', id, filename),
+  openFolder: (id) => invokeProjects('projects:openFolder', id),
 };
 
 const analysis: AnalysisApi = {
