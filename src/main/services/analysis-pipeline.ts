@@ -219,7 +219,8 @@ export async function runAnalysis(
     }
 
     // 3. 프롬프트 조립 (async — userData/knowledge/*.md 읽기 포함)
-    const prompt = await deps.buildAnalysisPrompt(bundle.project.options);
+    // 분석 단계에서는 옵션을 받지 않음. AI가 영상+지침 보고 결정.
+    const prompt = await deps.buildAnalysisPrompt();
 
     // 4. Gemini 호출 (uploading → processing → analyzing 단계 emit은 SDK 콜백 활용)
     currentStage = 'uploading';

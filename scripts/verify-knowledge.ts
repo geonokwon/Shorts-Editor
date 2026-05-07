@@ -30,7 +30,6 @@ import {
   uploadKnowledge,
 } from '../src/main/services/knowledge';
 import { buildAnalysisPrompt } from '../src/main/prompts/builder';
-import type { ShortsOptions } from '../src/shared/analysis';
 
 let pass = 0;
 let fail = 0;
@@ -222,16 +221,8 @@ async function main(): Promise<void> {
   );
 
   // ===== 11. buildAnalysisPrompt 통합 =====
-  const opts: ShortsOptions = {
-    targetDuration: 30,
-    tone: 'funny',
-    targetAudience: 'twenties',
-    hookStrength: 'strong',
-    subtitleStyle: 'highlight',
-    maxSegments: 3,
-    excludeKeywords: ['정치', '종교'],
-  };
-  const fullPrompt = await buildAnalysisPrompt(opts);
+  // 분석 단계는 사용자 옵션을 받지 않음. AI가 영상+지침 보고 결정.
+  const fullPrompt = await buildAnalysisPrompt();
   assert(typeof fullPrompt === 'string', 'builder: string 반환');
   assert(
     fullPrompt.includes('## 분석 시스템 기본 지시'),
@@ -247,17 +238,17 @@ async function main(): Promise<void> {
     'builder: 업로드된 파일이 knowledge 섹션에 포함됨',
   );
   assert(fullPrompt.includes('## 출력 형식'), 'builder: format 섹션');
-  assert(fullPrompt.includes('## 이번 영상 옵션'), 'builder: 옵션 섹션');
-  assert(fullPrompt.includes('30초'), 'builder: 옵션 — 길이');
-  assert(fullPrompt.includes('재미있게'), 'builder: 옵션 — tone funny');
-  assert(fullPrompt.includes('20대'), 'builder: 옵션 — 타겟 twenties');
-  assert(fullPrompt.includes('매우 강하게'), 'builder: 옵션 — hook strong');
-  assert(fullPrompt.includes('정치, 종교'), 'builder: 옵션 — 제외 키워드');
+  assert(
+    !fullPrompt.includes('## 이번 영상 옵션'),
+    'builder: 옵션 섹션 제거됨',
+  );
+  assert(
+    fullPrompt.includes('당신이 직접 가장 적절한 값을 결정'),
+    'builder: AI 결정 위임 안내',
+  );
 
   // 빈 knowledge일 때
-  const emptyPrompt = await buildAnalysisPrompt(opts, {
-    knowledgeText: '',
-  });
+  const emptyPrompt = await buildAnalysisPrompt({ knowledgeText: '' });
   assert(
     emptyPrompt.includes('사용자 지침이 비어 있습니다'),
     'builder: 빈 knowledge fallback',

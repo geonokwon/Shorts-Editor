@@ -1,17 +1,16 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
   type KeyboardEvent,
 } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ShortsOptions } from '@shared/types';
+import type { KnowledgeFile } from '@shared/knowledge';
 import AppShell from '../components/AppShell';
-import PillGroup from '../components/PillGroup';
 import { formatBytes, formatDuration } from '../lib/time';
 import { getAnalysisApi } from '../lib/analysis-ipc';
 
@@ -24,12 +23,17 @@ interface DroppedFile {
   duration: number;
 }
 
-const DEFAULT_OPTIONS: ShortsOptions = {
+/**
+ * 분석 단계는 사용자가 옵션을 고르지 않음. AI가 영상+지침 보고 결정.
+ * 단, projects.create의 zod 스키마는 여전히 options를 요구하므로 placeholder 전달.
+ * 사용자는 S3 검토 화면(M7)에서 AI 추천을 보고 조정.
+ */
+const PLACEHOLDER_OPTIONS: ShortsOptions = {
   targetDuration: 30,
   tone: 'funny',
   targetAudience: 'all',
-  hookStrength: 'strong',
-  subtitleStyle: 'highlight',
+  hookStrength: 'medium',
+  subtitleStyle: 'simple',
   maxSegments: 3,
   excludeKeywords: [],
 };
@@ -41,12 +45,28 @@ export default function S1Main() {
   const [dragOver, setDragOver] = useState(false);
   const [file, setFile] = useState<DroppedFile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [options, setOptions] = useState<ShortsOptions>(DEFAULT_OPTIONS);
-  const [excludeText, setExcludeText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [reentryName, setReentryName] = useState<string | null>(null);
+  const [knowledgeFiles, setKnowledgeFiles] = useState<KnowledgeFile[]>([]);
+  const [knowledgeLoading, setKnowledgeLoading] = useState(true);
 
-  // 재진입(`/projects/:id/main`): 기존 프로젝트 옵션 prefill
+  // 첨부 지침 로드 + 페이지 포커스 시 새로고침
+  const loadKnowledge = useCallback(async (): Promise<void> => {
+    setKnowledgeLoading(true);
+    const res = await window.api.knowledge.list();
+    if (res.success && res.data) {
+      setKnowledgeFiles(res.data);
+    }
+    setKnowledgeLoading(false);
+  }, []);
+  useEffect(() => {
+    void loadKnowledge();
+    const onFocus = (): void => void loadKnowledge();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [loadKnowledge]);
+
+  // 재진입(`/projects/:id/main`): 기존 프로젝트 정보 prefill
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
@@ -58,8 +78,6 @@ export default function S1Main() {
         return;
       }
       const proj = res.data.project;
-      setOptions(proj.options);
-      setExcludeText((proj.options.excludeKeywords ?? []).join(', '));
       setReentryName(proj.name);
       setFile({
         path: proj.sourceVideo,
@@ -80,23 +98,15 @@ export default function S1Main() {
       setError(`지원하지 않는 형식입니다. (${VIDEO_EXTS.join(', ')} 만 가능)`);
       return;
     }
-    // Electron의 File에는 비표준 path 속성이 있음. 없으면 처리 불가.
     const filePath = (raw as File & { path?: string }).path;
     if (!filePath) {
       setError('파일 경로를 읽을 수 없습니다. 파일 선택 다이얼로그로 다시 시도해주세요.');
       return;
     }
-
-    // duration은 video element 메타데이터로 추정
     const url = URL.createObjectURL(raw);
     try {
       const duration = await readVideoDuration(url);
-      setFile({
-        path: filePath,
-        name: raw.name,
-        size: raw.size,
-        duration,
-      });
+      setFile({ path: filePath, name: raw.name, size: raw.size, duration });
     } catch {
       setError('영상 메타데이터를 읽을 수 없습니다. 파일이 손상됐을 수 있습니다.');
     } finally {
@@ -118,53 +128,32 @@ export default function S1Main() {
   const handleFileInput = useCallback(
     (e: ChangeEvent<HTMLInputElement>): void => {
       const picked = e.target.files?.[0];
-      if (!picked) return;
-      void acceptFile(picked);
-      // 같은 파일 재선택 가능하게
+      if (picked) void acceptFile(picked);
       e.target.value = '';
     },
     [acceptFile],
   );
 
-  const updateOption = useCallback(
-    <K extends keyof ShortsOptions>(key: K, value: ShortsOptions[K]): void => {
-      setOptions((prev) => ({ ...prev, [key]: value }));
-    },
-    [],
-  );
-
-  const canSubmit = useMemo(() => {
-    if (!file) return false;
-    if (submitting) return false;
-    return true;
-  }, [file, submitting]);
-
   const handleSubmit = useCallback(async (): Promise<void> => {
-    if (!file) return;
-    setSubmitting(true);
+    if (!file || submitting) return;
     setError(null);
-
-    const excludeKeywords = excludeText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const finalOptions: ShortsOptions = {
-      ...options,
-      excludeKeywords: excludeKeywords.length > 0 ? excludeKeywords : undefined,
-    };
+    setSubmitting(true);
 
     try {
+      // 재진입: 기존 프로젝트 ID 사용. 신규: 새 프로젝트 생성.
       let projectId = id;
       if (!projectId) {
+        const baseName =
+          file.name.replace(/\.[^/.]+$/, '').slice(0, 60) || '새 영상';
         const created = await window.api.projects.create({
-          name: file.name,
+          name: baseName,
           sourceVideo: file.path,
           sourceDuration: file.duration,
-          options: finalOptions,
+          options: PLACEHOLDER_OPTIONS,
         });
         if (!created.success || !created.data) {
-          setError(created.error ?? '프로젝트를 생성할 수 없습니다.');
+          setError(created.error ?? '프로젝트 생성 실패');
+          setSubmitting(false);
           return;
         }
         projectId = created.data.id;
@@ -172,42 +161,56 @@ export default function S1Main() {
 
       const analysis = getAnalysisApi();
       if (!analysis) {
-        // 분석 IPC 미구현 — 화면만 이동시켜 S2에서 안내 표시
-        navigate(`/projects/${projectId}/analyze`);
+        setError('분석 시스템을 사용할 수 없습니다. 앱을 재시작해주세요.');
+        setSubmitting(false);
         return;
       }
-
       const started = await analysis.start({ projectId });
       if (!started.success) {
-        setError(started.error ?? '분석을 시작할 수 없습니다.');
+        setError(started.error ?? '분석 시작 실패');
+        setSubmitting(false);
         return;
       }
       navigate(`/projects/${projectId}/analyze`);
-    } finally {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '알 수 없는 오류');
       setSubmitting(false);
     }
-  }, [excludeText, file, id, navigate, options]);
+  }, [file, id, navigate, submitting]);
 
-  const headerTitle = reentryName ? '옵션 다시 설정' : '새 영상 분석';
-  const headerHint = reentryName
-    ? `"${reentryName}" 프로젝트의 옵션을 수정한 뒤 분석을 다시 시작할 수 있습니다.`
-    : '영상을 끌어다 놓고, 어떤 숏츠로 만들지 정해보세요.';
+  const canSubmit = !!file && !submitting;
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <header>
-          <h1 className="text-2xl font-bold tracking-tight">{headerTitle}</h1>
-          <p className="kr-body mt-1 text-sm text-ink-soft">{headerHint}</p>
+      <div className="mx-auto max-w-6xl px-2 pb-12">
+        {/* 헤더 */}
+        <header className="mb-8">
+          <p className="text-xs uppercase tracking-widest text-ink-faint mono mb-1">
+            S1 / NEW VIDEO
+          </p>
+          <h1 className="display text-3xl text-ink">
+            {reentryName ? reentryName : '새 영상 분석'}
+          </h1>
+          <p className="kr-body mt-2 text-sm text-ink-soft">
+            영상을 끌어다 놓으면 첨부된 지침과 함께 AI가 분석해서 편집 대본을 만들어 줍니다.
+          </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-          {/* Drop zone */}
-          <section>
+        {/* 본문: 좌(드롭존) + 우(지침 패널) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6">
+          {/* 좌측: 드롭존 */}
+          <div>
+            <input
+              ref={inputRef}
+              type="file"
+              accept={VIDEO_EXTS.map((e) => `.${e}`).join(',')}
+              onChange={handleFileInput}
+              className="hidden"
+            />
             <DropZone
               file={file}
               dragOver={dragOver}
-              disabledForReentry={Boolean(reentryName)}
+              disabledForReentry={!!reentryName}
               onClickPick={() => inputRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -217,137 +220,39 @@ export default function S1Main() {
               onDrop={handleDrop}
               onClear={() => setFile(null)}
             />
-            <input
-              ref={inputRef}
-              type="file"
-              accept={VIDEO_EXTS.map((e) => `.${e}`).join(',')}
-              onChange={handleFileInput}
-              className="hidden"
-            />
-          </section>
+          </div>
 
-          {/* Options */}
-          <section className="rounded-xl border border-line-soft bg-canvas-soft p-5 space-y-5">
-            <h2 className="text-sm font-semibold uppercase tracking-widest text-ink-faint">
-              옵션
-            </h2>
-
-            <FieldRow label="목표 길이">
-              <PillGroup
-                ariaLabel="목표 길이"
-                value={options.targetDuration}
-                onChange={(v) => updateOption('targetDuration', v)}
-                options={[
-                  { value: 15, label: '15초' },
-                  { value: 30, label: '30초' },
-                  { value: 60, label: '60초' },
-                ] as const}
-              />
-            </FieldRow>
-
-            <FieldRow label="톤">
-              <PillGroup
-                ariaLabel="톤"
-                value={options.tone}
-                onChange={(v) => updateOption('tone', v)}
-                options={[
-                  { value: 'funny', label: '재미' },
-                  { value: 'serious', label: '진중' },
-                  { value: 'emotional', label: '감동' },
-                  { value: 'informative', label: '정보' },
-                ] as const}
-              />
-            </FieldRow>
-
-            <FieldRow label="타겟">
-              <PillGroup
-                ariaLabel="타겟"
-                value={options.targetAudience}
-                onChange={(v) => updateOption('targetAudience', v)}
-                options={[
-                  { value: 'teens', label: '10대' },
-                  { value: 'twenties', label: '20대' },
-                  { value: 'thirties_plus', label: '30대+' },
-                  { value: 'all', label: '전체' },
-                ] as const}
-              />
-            </FieldRow>
-
-            <FieldRow label="후크 강도">
-              <PillGroup
-                ariaLabel="후크 강도"
-                value={options.hookStrength}
-                onChange={(v) => updateOption('hookStrength', v)}
-                options={[
-                  { value: 'soft', label: '약하게' },
-                  { value: 'medium', label: '보통' },
-                  { value: 'strong', label: '강하게' },
-                ] as const}
-              />
-            </FieldRow>
-
-            <FieldRow label="자막 스타일">
-              <PillGroup
-                ariaLabel="자막 스타일"
-                value={options.subtitleStyle}
-                onChange={(v) => updateOption('subtitleStyle', v)}
-                options={[
-                  { value: 'simple', label: '심플' },
-                  { value: 'highlight', label: '강조' },
-                  { value: 'karaoke', label: '노래방' },
-                ] as const}
-              />
-            </FieldRow>
-
-            <FieldRow label={`구간 개수 · ${options.maxSegments}개`}>
-              <input
-                type="range"
-                min={1}
-                max={5}
-                step={1}
-                value={options.maxSegments}
-                onChange={(e) => updateOption('maxSegments', Number(e.target.value))}
-                className="w-full accent-amber-500"
-                aria-label="구간 개수"
-              />
-              <div className="flex justify-between text-[11px] text-ink-faint font-mono mt-1 px-0.5">
-                <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
-              </div>
-            </FieldRow>
-
-            <FieldRow label="제외 키워드 (선택)" hint="쉼표로 구분 — 예: 광고, PPL">
-              <input
-                type="text"
-                value={excludeText}
-                onChange={(e) => setExcludeText(e.target.value)}
-                placeholder="광고, 협찬, …"
-                className="w-full rounded-md bg-canvas border border-line-soft px-3 py-2 text-sm placeholder:text-ink-faint focus:outline-none focus:border-accent transition-colors"
-              />
-            </FieldRow>
-          </section>
+          {/* 우측: 첨부 지침 패널 */}
+          <KnowledgePanel
+            files={knowledgeFiles}
+            loading={knowledgeLoading}
+          />
         </div>
 
+        {/* 에러 */}
         {error && (
-          <div className="rounded-md border border-red-800 bg-red-950/50 px-4 py-3 text-sm text-red-200">
+          <div className="mt-6 rounded-md bg-danger-soft/30 border border-danger/40 px-4 py-3 text-sm text-danger kr-body">
             {error}
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-line-soft">
+        {/* CTA */}
+        <div className="mt-8 flex items-center justify-between gap-4">
+          <p className="text-xs text-ink-faint kr-body">
+            지침이 비어 있으면 일반적인 결과만 나옵니다. 좋은 결과를 원하면 채널 가이드를 먼저 첨부하세요.
+          </p>
           <button
             type="button"
-            onClick={() => navigate('/projects')}
-            className="px-4 py-2 rounded-md text-sm text-ink-soft hover:text-ink hover:bg-canvas-soft transition-colors"
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSubmit()}
+            onClick={handleSubmit}
             disabled={!canSubmit}
-            className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-canvas hover:bg-accent-hot disabled:bg-canvas-raised disabled:text-ink-faint disabled:cursor-not-allowed transition-colors"
+            className="px-6 py-3 rounded-md text-canvas font-semibold text-sm tracking-wide kr-tight disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95"
+            style={{
+              background: canSubmit
+                ? 'linear-gradient(180deg, var(--color-accent-hot), var(--color-accent))'
+                : 'var(--color-line)',
+            }}
           >
-            {submitting ? '시작 중…' : '분석 시작 →'}
+            {submitting ? '분석 시작 중…' : '분석 시작 →'}
           </button>
         </div>
       </div>
@@ -355,6 +260,9 @@ export default function S1Main() {
   );
 }
 
+// ─────────────────────────────────────────────
+// DropZone
+// ─────────────────────────────────────────────
 interface DropZoneProps {
   file: DroppedFile | null;
   dragOver: boolean;
@@ -378,7 +286,7 @@ function DropZone({
 }: DropZoneProps) {
   if (file) {
     return (
-      <div className="rounded-xl border border-line-soft bg-canvas-soft p-5 space-y-4">
+      <div className="rounded-xl border border-line-soft bg-canvas-soft p-5 space-y-4 brass-edge">
         <div className="flex items-start gap-3">
           <div
             className="flex-none flex h-12 w-12 items-center justify-center rounded-md bg-accent/10 text-accent text-xl"
@@ -390,7 +298,7 @@ function DropZone({
             <p className="font-semibold truncate" title={file.name}>
               {file.name}
             </p>
-            <p className="mt-1 text-xs text-ink-faint font-mono">
+            <p className="mt-1 text-xs text-ink-faint mono">
               {formatDuration(file.duration)}
               {file.size > 0 && ` · ${formatBytes(file.size)}`}
             </p>
@@ -405,7 +313,7 @@ function DropZone({
             </button>
           )}
         </div>
-        <div className="rounded-md bg-canvas px-3 py-2 text-[11px] text-ink-faint font-mono break-all">
+        <div className="rounded-md bg-canvas-sunk px-3 py-2 text-[11px] text-ink-faint mono break-all">
           {file.path}
         </div>
       </div>
@@ -428,7 +336,7 @@ function DropZone({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`canvas-grid flex h-full min-h-[280px] w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed text-center cursor-pointer transition-colors ${
+      className={`canvas-grid flex min-h-[420px] w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed text-center cursor-pointer transition-colors ${
         dragOver
           ? 'border-accent bg-accent/5'
           : 'border-line bg-canvas-soft hover:border-line/80 hover:bg-canvas-raised'
@@ -448,31 +356,88 @@ function DropZone({
           또는 클릭해서 파일을 선택할 수 있어요
         </p>
       </div>
-      <p className="text-[11px] text-ink-faint font-mono">
+      <p className="text-[11px] text-ink-faint mono">
         {VIDEO_EXTS.join(' · ')}
       </p>
     </div>
   );
 }
 
-interface FieldRowProps {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
+// ─────────────────────────────────────────────
+// KnowledgePanel — 분석에 첨부될 지침 표시 (read-only)
+// ─────────────────────────────────────────────
+interface KnowledgePanelProps {
+  files: KnowledgeFile[];
+  loading: boolean;
 }
 
-function FieldRow({ label, hint, children }: FieldRowProps) {
+function KnowledgePanel({ files, loading }: KnowledgePanelProps) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <label className="text-sm font-medium text-ink">{label}</label>
-        {hint && <span className="text-[11px] text-ink-faint">{hint}</span>}
+    <aside className="rounded-xl border border-line-soft bg-canvas-soft p-5 brass-edge warm-glow">
+      <div className="flex items-baseline justify-between mb-4">
+        <h2 className="text-xs uppercase tracking-widest text-ink-faint mono">
+          첨부 지침 ({files.length})
+        </h2>
+        <Link
+          to="/knowledge"
+          className="text-xs text-accent hover:text-accent-hot mono"
+        >
+          관리 →
+        </Link>
       </div>
-      {children}
-    </div>
+
+      {loading ? (
+        <p className="text-sm text-ink-faint kr-tight">불러오는 중…</p>
+      ) : files.length === 0 ? (
+        <div className="canvas-grid rounded-md bg-canvas-sunk/40 px-4 py-6 text-center">
+          <p className="text-sm text-ink kr-body">
+            첨부된 지침이 없어요.
+          </p>
+          <p className="kr-body mt-1 text-xs text-ink-faint">
+            채널 톤·구조 가이드를 .md/.json으로 올려두면<br />
+            매 분석에 자동으로 반영됩니다.
+          </p>
+          <Link
+            to="/knowledge"
+            className="inline-block mt-4 px-3 py-1.5 rounded-md bg-canvas-raised border border-line hover:border-accent text-xs text-ink kr-tight"
+          >
+            지침 추가하기
+          </Link>
+        </div>
+      ) : (
+        <ul className="space-y-1.5">
+          {files.map((f) => (
+            <li
+              key={f.name}
+              className="flex items-center gap-2.5 px-2.5 py-2 rounded-md bg-canvas-sunk/40 hover:bg-canvas-sunk/70 transition-colors"
+            >
+              <span
+                className={`flex-none inline-block w-1.5 h-1.5 rounded-full ${
+                  f.kind === 'json' ? 'bg-cool' : 'bg-accent'
+                }`}
+                aria-hidden
+              />
+              <span className="flex-1 truncate text-sm mono text-ink" title={f.name}>
+                {f.name}
+              </span>
+              <span className="flex-none text-[11px] text-ink-faint mono">
+                {formatBytes(f.size)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="kr-body mt-4 text-[11px] text-ink-faint">
+        분석 시 위 파일이 모두 시스템 프롬프트에 포함되어 Gemini로 전달됩니다.
+      </p>
+    </aside>
   );
 }
 
+// ─────────────────────────────────────────────
+// helpers
+// ─────────────────────────────────────────────
 function readVideoDuration(url: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const v = document.createElement('video');

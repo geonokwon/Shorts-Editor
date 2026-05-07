@@ -170,27 +170,6 @@
 
 ---
 
-## S8 지침 관리
-
-> Claude Projects의 "Project Knowledge" UX와 동일한 모델. 사용자가 GUI로 .md/.json 파일을 관리.
-
-- 🟢 `/knowledge` 라우트 + `S8Knowledge` 화면
-- 🟢 AppShell nav에 "지침" 링크 추가
-- 🟢 다중 선택 + 일괄 삭제 (체크박스 + indeterminate 전체 선택)
-- 🟢 드래그앤드롭 업로드 (.md / .json 다중 파일, 화면 전체 오버레이)
-- 🟢 빈 상태 + 첫 업로드 유도 CTA
-- 🟢 미리보기/편집 모달 (textarea, JSON 검증, dirty 가드, Cmd+S)
-- 🟢 이름 변경 모달 (확장자 검증)
-- 🟢 단일/다중 삭제 확인 모달 (부분 성공 처리)
-- 🟢 같은 이름 충돌 시 덮어쓰기 / 건너뛰기 / 취소
-- 🟢 토스트 알림 stack (success / error / info, 3초 fade)
-- 🟢 정렬 토글 (수정 시각 / 이름)
-- 🟢 폴더 열기 (userData/knowledge)
-
-**완료 조건**: 사용자가 GUI로 지침 파일을 추가/수정/삭제 → 다음 분석부터 즉시 반영
-
----
-
 ## 지침 관리 (Knowledge System) — Refactor
 
 > 2026-05-06: 코드 박힘 brand/*.md → userData/knowledge 사용자 관리 가능 형태로 전환.
