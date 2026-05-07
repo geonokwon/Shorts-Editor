@@ -86,6 +86,7 @@ const projects: ProjectsApi = {
   list: () => invokeProjects('projects:list'),
   get: (id) => invokeProjects('projects:get', id),
   updateStatus: (id, patch) => invokeProjects('projects:updateStatus', id, patch),
+  rename: (id, name) => invokeProjects('projects:rename', id, name),
   saveAnalysis: (id, analysis) => invokeProjects('projects:saveAnalysis', id, analysis),
   saveEdit: (id, edit, note) => invokeProjects('projects:saveEdit', id, edit, note),
   delete: (id, confirm) => invokeProjects('projects:delete', id, confirm),

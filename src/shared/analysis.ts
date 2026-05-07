@@ -16,14 +16,38 @@ export const SubtitleSchema = z.object({
   text: z.string().min(1).max(50),
   emphasis: z.array(z.string()).optional(),
   position: z.enum(['top', 'center', 'bottom']),
+  // 사용자 커스텀 스타일 — AI 분석 시엔 비어있고 편집기에서 채워짐.
+  // 좌표는 미리보기 영역의 좌상단 기준 px. drag/numeric input 모두 같은 좌표계.
+  fontSize: z.number().int().min(8).max(200).optional(),
+  /** 자막 박스 좌상단 X 좌표 (px). undefined면 가운데 정렬 폴백. */
+  x: z.number().optional(),
+  /** 자막 박스 좌상단 Y 좌표 (px). undefined면 position enum 폴백. */
+  y: z.number().optional(),
+  /** 줄 간격 (px). undefined면 1.1em. */
+  lineGap: z.number().min(0).max(200).optional(),
 });
 
 export const AnalysisResultSchema = z.object({
   title: z.string().min(1).max(30),
   hook: z.string(),
-  segments: z.array(SegmentSchema).min(1).max(10),
+  // 길이 제한은 사용자 지침/모델 판단에 맡긴다. zod에서 hard cap을 너무 낮게 두면
+  // 응답 전체가 검증 실패로 거부되어 분석 결과가 통째로 사라짐 (G-202).
+  // 50개는 넉넉한 상한 — 그 이상은 거의 노이즈 수준이라 잘라도 무방.
+  segments: z.array(SegmentSchema).min(1).max(50),
   subtitles: z.array(SubtitleSchema),
   music_mood: z.enum(['upbeat', 'calm', 'dramatic', 'none']),
+  /**
+   * 원본 음성 전체 받아쓰기 (원어 그대로, 한국어든 영어든).
+   * 영상 전체의 음성을 시간 순서대로 한 덩어리 텍스트로 정리.
+   * 음성이 전혀 없으면 빈 문자열도 허용 (스키마는 required지만 내용은 비울 수 있음).
+   */
+  transcript: z.string(),
+  /**
+   * 원본을 한국어로 번역한 전체 텍스트.
+   * 원본이 한국어면 transcript와 동일하게 채움.
+   * 원본이 외국어면 자연스러운 한국어 의역.
+   */
+  translation: z.string(),
 });
 
 export type Segment = z.infer<typeof SegmentSchema>;

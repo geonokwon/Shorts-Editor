@@ -603,3 +603,36 @@
 - 사전 준비: 완료 ✓
 - M1 프로젝트 셋업: 완료 ✓
 - M2 API 키 / M3 ffmpeg / M4 Gemini: 다음 (병렬 가능)
+
+---
+
+## 2026-05-07 13:30~ - M7 Wave 1 후속 + 분석 파이프라인 강화
+- 상태: 완료
+- 마일스톤: M7 (편집기 폴리싱) + M4 (Gemini 응답 강화)
+- 영향 받은 파일:
+  - 신규: `src/renderer/src/store/preferences.ts` (zustand persist 글로벌 폰트 디폴트)
+  - main: `index.ts`, `services/gemini.ts`, `services/projects.ts`, `services/analysis-pipeline.ts`, `ipc/projects.ts`
+  - shared: `analysis.ts`, `types.ts`, `projects.ts`
+  - renderer: `screens/{S1Main,S3Editor,S6Projects}.tsx`, `components/editor/{VideoPreview,SubtitleCard,EditorChrome}.tsx`, `store/editor.ts`
+  - 스크립트: `scripts/verify-{analysis,projects}.ts`
+  - preload: `index.ts`
+- 작업 내용:
+  - **app-media:// 커스텀 프로토콜**: dev 서버 origin에서 `<video src="file://">` Chromium 차단 회피. Range 요청까지 지원하는 streaming 핸들러로 시킹/버퍼링 안정화. (이전엔 net.fetch만 → 시킹 시 재생 죽음)
+  - **자막 미리보기 오버레이**: cqw 단위 + 컨테이너 쿼리. 드래그로 위치 조정(x/y px), 폰트/줄간격/좌표 인라인 px 입력. 강조 단어 노란색, "/" 줄바꿈.
+  - **자막 글로벌 폰트 디폴트**: `usePreferencesStore.defaultSubtitleFontSize` (localStorage persist). 편집기 헤더에서 px 입력. 자막 개별 fontSize override 가능.
+  - **Subtitle 스키마 확장**: `fontSize/x/y/lineGap` optional 필드 — edit.json에 자동 저장.
+  - **playRange 안정화**: rAF + setTimeout 백업 이중 안전장치. seek 비동기 문제 해결.
+  - **자막 활성 판별 boundary 모호성 해결**: `outT < end` exclusive 처리. addSubtitle도 인접 자막과 0.1초 gap 자동 확보.
+  - **transcript/translation top-level 필드 (required)**: AnalysisResultSchema/Gemini responseSchema 모두 강제. 영상 음성을 한국어로 번역한 전체 텍스트 반환. S3Editor에 TranscriptPanel 노출.
+  - **Gemini 토큰 사용량 추적**: `analysis.usage.json`에 prompt/output/cached/total 토큰 + 모델명 저장. ProjectBundle.usage로 노출, S3 헤더에 UsageBadge 표시.
+  - **fixKoreanSpacing 비활성화**: 한글 단어 사이 공백을 모조리 제거하던 정규식 버그. raw.txt는 무사했지만 analysis.json이 깨져있던 원인.
+  - **segments cap 50으로 상향**: 옛 max(10) 때문에 zod 검증 실패로 분석 결과 통째로 거부되던 문제.
+  - **프로젝트 이름 인라인 변경**: `projects:rename` IPC + `EditableProjectName` 컴포넌트. S3 헤더에서 클릭→편집.
+  - **S6Projects 옵션 표시 제거**: "30초 / 재미" 같은 placeholder 옵션 노출 제거 (옵션은 이제 AI가 지침으로 결정).
+  - **S1Main 긴 파일명/경로 ellipsis**: min-w-0 + 가운데 ellipsize 헬퍼.
+- 발견한 이슈:
+  - preload는 거의 항상 dev 서버 수동 재시작이 필요. main은 electron-vite가 자동 reload 잘 함.
+  - structured output(responseSchema + responseMimeType:application/json) 덕에 응답 파싱은 거의 1:1. zod는 이중 안전망.
+- 다음 단계:
+  - M9 처리 파이프라인 통합 (cut→concat→9:16→burn subs + S4/S5 화면)
+

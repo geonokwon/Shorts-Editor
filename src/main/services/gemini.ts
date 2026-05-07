@@ -1,6 +1,5 @@
 import { GoogleGenAI, Type, createUserContent, createPartFromUri } from '@google/genai';
 import { AnalysisResultSchema, type AnalysisResult } from '@shared/analysis';
-import { fixKoreanSpacing } from '../utils/time';
 
 // zod 스키마와 동기 유지. Gemini는 OpenAPI 서브셋만 지원.
 const ANALYSIS_RESPONSE_SCHEMA = {
@@ -35,8 +34,18 @@ const ANALYSIS_RESPONSE_SCHEMA = {
       },
     },
     music_mood: { type: Type.STRING, enum: ['upbeat', 'calm', 'dramatic', 'none'] },
+    transcript: { type: Type.STRING },
+    translation: { type: Type.STRING },
   },
-  required: ['title', 'hook', 'segments', 'subtitles', 'music_mood'],
+  required: [
+    'title',
+    'hook',
+    'segments',
+    'subtitles',
+    'music_mood',
+    'transcript',
+    'translation',
+  ],
 };
 
 const POLL_INTERVAL_MS = 2000;
@@ -49,6 +58,18 @@ export interface AnalysisProgress {
 
 export type AnalysisProgressCallback = (p: AnalysisProgress) => void;
 
+/** Gemini API가 응답마다 같이 주는 토큰 사용량 메타. */
+export interface UsageInfo {
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+  cachedTokens: number;
+  /** 표시용 모델 이름 (e.g. "gemini-2.5-flash"). */
+  model: string;
+  /** 응답 받은 시각 ISO. */
+  receivedAt: string;
+}
+
 export interface AnalyzeOptions {
   onProgress?: AnalysisProgressCallback;
   /** 다른 mimeType이 필요한 경우만 지정. 기본 video/mp4 */
@@ -58,6 +79,8 @@ export interface AnalyzeOptions {
    * 검증 실패→재시도 케이스는 마지막 성공 호출의 raw만 callback.
    */
   onRawResponse?: (raw: string) => void;
+  /** 토큰 사용량 콜백 (성공 호출 응답만). */
+  onUsage?: (usage: UsageInfo) => void;
 }
 
 function stripMarkdownFence(text: string): string {
@@ -69,8 +92,10 @@ function stripMarkdownFence(text: string): string {
 }
 
 function postProcessJson(raw: string): string {
-  // G-203: 한글 공백 깨짐을 JSON 파싱 전에 잡으면 키-값 둘 다 보호됨
-  return fixKoreanSpacing(raw);
+  // 과거 G-203은 fixKoreanSpacing(한글 사이 공백 제거)을 적용했으나,
+  // 이 정규식이 정상 띄어쓰기까지 모두 제거해서("이 우산이 저 구멍에" → "이우산이저구멍에")
+  // 한국어 자막을 망가뜨림. 요즘 모델은 한 글자씩 띄우는 케이스가 거의 없어 후처리 불필요.
+  return raw;
 }
 
 async function waitForActive(
@@ -93,14 +118,16 @@ async function waitForActive(
   throw new Error('영상 처리가 너무 오래 걸립니다. 영상 크기를 줄여보세요.');
 }
 
+const MODEL_NAME = 'gemini-2.5-flash';
+
 async function callGenerateAndValidate(
   ai: GoogleGenAI,
   fileUri: string,
   fileMimeType: string,
   prompt: string,
-): Promise<{ analysis: AnalysisResult; rawText: string }> {
+): Promise<{ analysis: AnalysisResult; rawText: string; usage: UsageInfo }> {
   const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: MODEL_NAME,
     contents: createUserContent([createPartFromUri(fileUri, fileMimeType), prompt]),
     config: {
       responseMimeType: 'application/json',
@@ -114,6 +141,16 @@ async function callGenerateAndValidate(
     throw new Error('Gemini 응답이 비어 있습니다.');
   }
 
+  const meta = response.usageMetadata;
+  const usage: UsageInfo = {
+    promptTokens: meta?.promptTokenCount ?? 0,
+    candidatesTokens: meta?.candidatesTokenCount ?? 0,
+    totalTokens: meta?.totalTokenCount ?? 0,
+    cachedTokens: meta?.cachedContentTokenCount ?? 0,
+    model: MODEL_NAME,
+    receivedAt: new Date().toISOString(),
+  };
+
   const cleaned = postProcessJson(stripMarkdownFence(rawText));
   let parsed: unknown;
   try {
@@ -123,7 +160,7 @@ async function callGenerateAndValidate(
       `Gemini 응답이 JSON이 아닙니다: ${err instanceof Error ? err.message : '파싱 실패'}`,
     );
   }
-  return { analysis: AnalysisResultSchema.parse(parsed), rawText };
+  return { analysis: AnalysisResultSchema.parse(parsed), rawText, usage };
 }
 
 /**
@@ -159,7 +196,7 @@ export async function analyzeVideo(
     }
 
     opts.onProgress?.({ stage: 'analyzing', message: '분석 호출 중' });
-    let result: { analysis: AnalysisResult; rawText: string };
+    let result: { analysis: AnalysisResult; rawText: string; usage: UsageInfo };
     try {
       result = await callGenerateAndValidate(ai, file.uri, file.mimeType, prompt);
     } catch (firstErr) {
@@ -174,6 +211,7 @@ export async function analyzeVideo(
       }
     }
     opts.onRawResponse?.(result.rawText);
+    opts.onUsage?.(result.usage);
     return result.analysis;
   } finally {
     // 업로드 파일은 분석 끝나면 무조건 정리. 실패해도 무시.

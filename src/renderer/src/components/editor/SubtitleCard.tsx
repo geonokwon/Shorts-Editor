@@ -7,6 +7,7 @@ import {
   formatShortTimecode,
   outputToOriginalTime,
 } from '../../lib/time-axis';
+import { usePreferencesStore } from '../../store/preferences';
 
 interface SubtitleCardProps {
   index: number;
@@ -46,6 +47,9 @@ export default function SubtitleCard({
 }: SubtitleCardProps) {
   const duration = Math.max(0, subtitle.end - subtitle.start);
   const charCount = subtitle.text.length;
+  const defaultFontSize = usePreferencesStore(
+    (s) => s.defaultSubtitleFontSize,
+  );
 
   // 보조 표기: 출력 시간 → 원본 시간 매핑
   const originalStart = useMemo(
@@ -239,7 +243,7 @@ export default function SubtitleCard({
         </div>
         <div className="space-y-1.5">
           <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
-            위치
+            위치 폴백 (X/Y 미설정 시)
           </p>
           <PositionSelector
             value={subtitle.position}
@@ -247,7 +251,104 @@ export default function SubtitleCard({
           />
         </div>
       </div>
+
+      {/* 폰트 / 줄간격 / 좌표 (px) */}
+      <div
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <NumInput
+          label="폰트 (px)"
+          value={subtitle.fontSize}
+          placeholder={`기본 ${defaultFontSize}`}
+          min={8}
+          max={200}
+          step={1}
+          onChange={(v) => onUpdate({ fontSize: v })}
+        />
+        <NumInput
+          label="줄간격 (px)"
+          value={subtitle.lineGap}
+          placeholder="자동"
+          min={0}
+          max={200}
+          step={1}
+          onChange={(v) => onUpdate({ lineGap: v })}
+        />
+        <NumInput
+          label="X (px)"
+          value={subtitle.x}
+          placeholder="가운데"
+          min={0}
+          max={4000}
+          step={1}
+          onChange={(v) => onUpdate({ x: v })}
+        />
+        <NumInput
+          label="Y (px)"
+          value={subtitle.y}
+          placeholder="자동"
+          min={0}
+          max={4000}
+          step={1}
+          onChange={(v) => onUpdate({ y: v })}
+        />
+      </div>
+      {(typeof subtitle.x === 'number' || typeof subtitle.y === 'number') && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onUpdate({ x: undefined, y: undefined });
+          }}
+          className="text-[11px] text-ink-faint hover:text-accent underline-offset-2 hover:underline"
+        >
+          좌표 초기화 → 위치 폴백 사용
+        </button>
+      )}
     </article>
+  );
+}
+
+interface NumInputProps {
+  label: string;
+  value: number | undefined;
+  placeholder: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (next: number | undefined) => void;
+}
+
+function NumInput({ label, value, placeholder, min, max, step, onChange }: NumInputProps) {
+  return (
+    <label className="space-y-1 block">
+      <span className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
+        {label}
+      </span>
+      <input
+        type="number"
+        value={value ?? ''}
+        placeholder={placeholder}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => {
+          const raw = e.target.value;
+          if (raw === '') {
+            onChange(undefined);
+            return;
+          }
+          const n = Number.parseFloat(raw);
+          if (!Number.isFinite(n)) return;
+          let clamped = n;
+          if (typeof min === 'number') clamped = Math.max(min, clamped);
+          if (typeof max === 'number') clamped = Math.min(max, clamped);
+          onChange(Math.round(clamped));
+        }}
+        className="w-full rounded-md bg-canvas border border-line-soft px-2 py-1 text-sm text-ink mono tabular-nums focus:border-accent/60 focus:outline-none"
+      />
+    </label>
   );
 }
 

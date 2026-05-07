@@ -21,8 +21,11 @@ import {
 } from '../lib/time-axis';
 import {
   ActionBar,
+  DefaultSubtitleFontControl,
+  EditableProjectName,
   SaveIndicator,
   TabSwitcher,
+  UsageBadge,
 } from '../components/editor/EditorChrome';
 
 type LoadState =
@@ -141,6 +144,19 @@ export default function S3Editor() {
     pushToast('success', '원본 분석으로 되돌렸습니다.');
   }, [projectId, load, applyAnalysisAsEdit, pushToast]);
 
+  /* ─── 프로젝트 이름 변경 ─── */
+  const handleRenamed = useCallback((newName: string): void => {
+    setLoad((prev) => {
+      if (prev.phase !== 'ready' && prev.phase !== 'no-analysis') return prev;
+      const nextBundle: ProjectBundle = {
+        ...prev.bundle,
+        project: { ...prev.bundle.project, name: newName },
+      };
+      return { ...prev, bundle: nextBundle };
+    });
+    pushToast('success', '프로젝트 이름이 변경되었습니다.');
+  }, [pushToast]);
+
   /* ─── 처리 시작 ─── */
   const [navigating, setNavigating] = useState(false);
   const handleStartProcess = useCallback(async (): Promise<void> => {
@@ -240,6 +256,8 @@ export default function S3Editor() {
       onSubtitlePlayPreview={handleSubtitlePlayPreview}
       onRestore={handleRestore}
       onStartProcess={handleStartProcess}
+      onRenamed={handleRenamed}
+      onRenameError={(msg) => pushToast('error', msg)}
       navigating={navigating}
       savePhase={savePhase}
       dirty={dirty}
@@ -262,6 +280,8 @@ interface ReadyProps {
   onSubtitlePlayPreview: (s: Subtitle) => void;
   onRestore: () => Promise<void>;
   onStartProcess: () => Promise<void>;
+  onRenamed: (newName: string) => void;
+  onRenameError: (msg: string) => void;
   navigating: boolean;
   savePhase: 'idle' | 'saving' | 'saved' | 'error';
   dirty: boolean;
@@ -282,6 +302,8 @@ function S3EditorReady({
   onSubtitlePlayPreview,
   onRestore,
   onStartProcess,
+  onRenamed,
+  onRenameError,
   navigating,
   savePhase,
   dirty,
@@ -325,24 +347,31 @@ function S3EditorReady({
     >
       <div className="mx-auto w-full max-w-7xl px-6 pt-4 pb-28">
         {/* 화면 헤더 */}
-        <header className="mb-4 flex items-end justify-between gap-4">
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-widest text-ink-faint font-mono">
               S3 · 검토 / 수정
             </p>
-            <h1 className="mt-0.5 text-2xl font-bold tracking-tight truncate">
-              {project.name}
-            </h1>
+            <EditableProjectName
+              projectId={project.id}
+              initialName={project.name}
+              onRenamed={onRenamed}
+              onError={onRenameError}
+            />
             <p className="mt-1 text-xs text-ink-faint mono">
               구간 {segmentsCount} · 자막 {subtitlesCount} · 출력 길이 ≈ {formatDur(outputDur)}
             </p>
           </div>
-          <SaveIndicator
-            savePhase={savePhase}
-            dirty={dirty}
-            lastSavedAt={lastSavedAt}
-            lastSaveError={lastSaveError}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <UsageBadge usage={bundle.usage} />
+            <DefaultSubtitleFontControl />
+            <SaveIndicator
+              savePhase={savePhase}
+              dirty={dirty}
+              lastSavedAt={lastSavedAt}
+              lastSaveError={lastSaveError}
+            />
+          </div>
         </header>
 
         {/* 본문 grid: 좌(비디오) / 우(편집 패널) */}
@@ -354,6 +383,7 @@ function S3EditorReady({
               sourcePath={project.sourceVideo}
               sourceDuration={project.sourceDuration}
             />
+            <TranscriptPanel />
           </div>
 
           {/* 우: 탭 + 리스트 */}
@@ -400,4 +430,54 @@ function formatDur(sec: number): string {
   const s = totalSec - m * 60;
   if (m > 0) return `${m}분 ${s.toFixed(1)}초`;
   return `${s.toFixed(1)}초`;
+}
+
+/**
+ * 영상 전체 음성 전사(원어) + 한국어 번역 표시.
+ * 두 필드 모두 비어있으면 패널을 띄우지 않음.
+ * 원본=번역 동일(원본이 한국어인 경우)이면 번역 블록은 생략.
+ */
+function TranscriptPanel() {
+  const transcript = useEditorStore((s) => s.edit?.transcript ?? '');
+  const translation = useEditorStore((s) => s.edit?.translation ?? '');
+
+  const hasTranscript = transcript.trim().length > 0;
+  const hasTranslation = translation.trim().length > 0;
+  const sameAsTranscript = hasTranslation && translation.trim() === transcript.trim();
+
+  if (!hasTranscript && !hasTranslation) {
+    return null;
+  }
+
+  return (
+    <section className="rounded-[var(--radius-card)] border border-line-soft bg-canvas-soft overflow-hidden">
+      <header className="border-b border-line-soft px-3 py-2 bg-canvas-soft/70">
+        <p className="text-[11px] uppercase tracking-widest text-ink-faint font-mono">
+          음성 전사 · 번역
+        </p>
+      </header>
+      <div className="p-3 space-y-3 text-sm">
+        {hasTranscript && (
+          <div className="space-y-1">
+            <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
+              영상 전체 원본
+            </p>
+            <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+              {transcript}
+            </p>
+          </div>
+        )}
+        {hasTranslation && !sameAsTranscript && (
+          <div className="space-y-1">
+            <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
+              영상 전체 한국어 번역
+            </p>
+            <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+              {translation}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
 }

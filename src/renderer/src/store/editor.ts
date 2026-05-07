@@ -264,7 +264,22 @@ export const useEditorStore = create<EditorState>((set) => ({
   addSubtitle: (atOutputTime) =>
     set((state) => {
       if (!state.edit) return state;
-      const start = snapToDecisecond(Math.max(0, atOutputTime ?? 0));
+      const proposed = snapToDecisecond(Math.max(0, atOutputTime ?? 0));
+      // 기존 자막과 겹치거나 경계에 닿으면 마지막 충돌 자막 종료 + 0.1초로 밀어준다.
+      // (start == 다른 자막의 end 같은 모호한 경계 회피)
+      const existing = state.edit.subtitles;
+      let start = proposed;
+      let bumped = true;
+      while (bumped) {
+        bumped = false;
+        for (const s of existing) {
+          if (start >= s.start && start <= s.end) {
+            start = snapToDecisecond(s.end + 0.1);
+            bumped = true;
+            break;
+          }
+        }
+      }
       const end = snapToDecisecond(start + 2);
       const newSub: Subtitle = {
         start,
@@ -272,7 +287,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         text: '새 자막',
         position: 'bottom',
       };
-      const subtitles = [...state.edit.subtitles, newSub];
+      const subtitles = [...existing, newSub];
       return {
         edit: { ...state.edit, subtitles },
         dirty: true,

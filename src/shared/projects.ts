@@ -45,6 +45,10 @@ export interface ProjectsIPCMap {
     ];
     result: Project;
   };
+  'projects:rename': {
+    args: [id: string, name: string];
+    result: { name: string };
+  };
   'projects:saveAnalysis': {
     args: [id: string, analysis: AnalysisResult];
     result: { id: string };
@@ -87,6 +91,10 @@ export interface ProjectsApi {
     id: string,
     patch: ProjectsArgs<'projects:updateStatus'>[1],
   ) => Promise<IpcResponse<Project>>;
+  rename: (
+    id: string,
+    name: string,
+  ) => Promise<IpcResponse<{ name: string }>>;
   saveAnalysis: (
     id: string,
     analysis: AnalysisResult,

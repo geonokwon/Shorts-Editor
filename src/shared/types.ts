@@ -78,9 +78,20 @@ export interface HistorySnapshot {
   note?: string;
 }
 
-/** 프로젝트 번들: 메타 + (있으면) 분석본/편집본 */
+/** Gemini 호출 1회의 토큰 사용량 메타. analysis.usage.json에 저장. */
+export interface AnalysisUsage {
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+  cachedTokens: number;
+  model: string;
+  receivedAt: string;
+}
+
+/** 프로젝트 번들: 메타 + (있으면) 분석본/편집본/토큰사용량 */
 export interface ProjectBundle {
   project: Project;
   analysis?: AnalysisResult;
   edit?: EditDecision;
+  usage?: AnalysisUsage;
 }

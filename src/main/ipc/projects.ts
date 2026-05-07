@@ -1,4 +1,5 @@
 import { ipcMain, shell } from 'electron';
+import { z } from 'zod';
 import type { IpcResponse } from '@shared/types';
 import type {
   ProjectsArgs,
@@ -12,11 +13,17 @@ import {
   getProject,
   getProjectFolder,
   listProjects,
+  renameProject,
   restoreFromHistory,
   saveAnalysis,
   saveEdit,
   updateProjectStatus,
 } from '../services/projects';
+
+const RenameInputSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+});
 
 /**
  * G-401: 채널별로 ProjectsArgs/ProjectsResult를 추론하는 등록 헬퍼.
@@ -55,6 +62,10 @@ export function registerProjectsHandlers(): void {
   registerHandler('projects:updateStatus', (id, patch) =>
     updateProjectStatus(id, patch),
   );
+  registerHandler('projects:rename', (id, name) => {
+    const parsed = RenameInputSchema.parse({ id, name });
+    return renameProject(parsed.id, parsed.name);
+  });
   registerHandler('projects:saveAnalysis', (id, analysis) =>
     saveAnalysis(id, analysis),
   );

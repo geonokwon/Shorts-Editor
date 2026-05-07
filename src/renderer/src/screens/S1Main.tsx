@@ -241,8 +241,8 @@ export default function S1Main() {
 
         {/* 본문: 좌(드롭존) + 우(지침 패널) */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6">
-          {/* 좌측: 드롭존 */}
-          <div>
+          {/* 좌측: 드롭존 — min-w-0 없으면 긴 파일명/경로가 grid track을 늘려버림 */}
+          <div className="min-w-0">
             <input
               ref={inputRef}
               type="file"
@@ -329,7 +329,7 @@ function DropZone({
 }: DropZoneProps) {
   if (file) {
     return (
-      <div className="rounded-xl border border-line-soft bg-canvas-soft p-5 space-y-4 brass-edge">
+      <div className="w-full min-w-0 rounded-xl border border-line-soft bg-canvas-soft p-5 space-y-4 brass-edge overflow-hidden">
         <div className="flex items-start gap-3">
           <div
             className="flex-none flex h-12 w-12 items-center justify-center rounded-md bg-accent/10 text-accent text-xl"
@@ -339,7 +339,7 @@ function DropZone({
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-semibold truncate" title={file.name}>
-              {file.name}
+              {ellipsizeFilename(file.name, 48)}
             </p>
             <p className="mt-1 text-xs text-ink-faint mono">
               {file.duration > 0 ? formatDuration(file.duration) : '길이 측정 보류'}
@@ -350,14 +350,17 @@ function DropZone({
             <button
               type="button"
               onClick={onClear}
-              className="text-xs text-ink-faint hover:text-ink"
+              className="flex-none text-xs text-ink-faint hover:text-ink"
             >
               변경
             </button>
           )}
         </div>
-        <div className="rounded-md bg-canvas-sunk px-3 py-2 text-[11px] text-ink-faint mono break-all">
-          {file.path}
+        <div
+          className="rounded-md bg-canvas-sunk px-3 py-2 text-[11px] text-ink-faint mono truncate"
+          title={file.path}
+        >
+          {ellipsizePath(file.path, 80)}
         </div>
       </div>
     );
@@ -508,4 +511,30 @@ function readVideoDuration(url: string): Promise<number> {
     };
     v.src = url;
   });
+}
+
+/** 파일명 길면 확장자 보존하면서 가운데 ellipsis. e.g. "Instagram 비디오 다운…load (1).mp4" */
+function ellipsizeFilename(name: string, max: number): string {
+  if (name.length <= max) return name;
+  const dot = name.lastIndexOf('.');
+  // 확장자 없거나 12자 넘으면 그냥 끝에 ellipsis
+  if (dot < 0 || name.length - dot > 12) return name.slice(0, max - 1) + '…';
+  const ext = name.slice(dot);
+  const base = name.slice(0, dot);
+  const keep = max - ext.length - 1;
+  if (keep <= 0) return name.slice(0, max - 1) + '…';
+  return base.slice(0, keep) + '…' + ext;
+}
+
+/** 경로 길면 앞쪽 보존 + 가운데 ellipsis로 마지막 두 디렉터리/파일은 보이게 */
+function ellipsizePath(path: string, max: number): string {
+  if (path.length <= max) return path;
+  const parts = path.split('/');
+  if (parts.length < 4) return path.slice(0, max - 1) + '…';
+  // 끝 2개(폴더 + 파일)는 보존
+  const tail = parts.slice(-2).join('/');
+  const headBudget = max - tail.length - 3; // " … "
+  if (headBudget <= 0) return '…/' + tail.slice(-(max - 2));
+  const head = parts.slice(0, -2).join('/');
+  return head.slice(0, headBudget) + '…/' + tail;
 }

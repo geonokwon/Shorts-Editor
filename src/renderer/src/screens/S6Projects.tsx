@@ -161,10 +161,6 @@ function ProjectRow({ project, busy, onOpen, onDelete }: ProjectRowProps) {
               <span>{formatDuration(project.sourceDuration)}</span>
               <span aria-hidden>·</span>
               <span>{humanizeRelative(project.updatedAt)}</span>
-              <span aria-hidden>·</span>
-              <span className="truncate">
-                {project.options.targetDuration}초 / {toneLabel(project.options.tone)}
-              </span>
             </div>
           </div>
           <span className="text-ink-faint group-hover:text-accent transition-colors" aria-hidden>
@@ -235,17 +231,3 @@ function EmptyState() {
   );
 }
 
-function toneLabel(tone: string): string {
-  switch (tone) {
-    case 'funny':
-      return '재미';
-    case 'serious':
-      return '진중';
-    case 'emotional':
-      return '감동';
-    case 'informative':
-      return '정보';
-    default:
-      return tone;
-  }
-}

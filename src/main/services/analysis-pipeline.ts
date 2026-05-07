@@ -14,9 +14,11 @@ import {
   getProject,
   saveAnalysis,
   saveAnalysisRaw,
+  saveAnalysisUsage,
   updateProjectStatus,
   __testing as projectsInternal,
 } from './projects';
+import type { AnalysisUsage } from '@shared/types';
 import { getApiKeyPlain } from './settings';
 import { buildAnalysisPrompt } from '../prompts/builder';
 import { totalOutputDuration } from '../utils/time';
@@ -229,9 +231,13 @@ export async function runAnalysis(
     emitProgress(emitter, projectId, 'uploading', STAGE_RANGE.uploading.lower, '영상 업로드 중');
 
     let geminiRawResponse: string | null = null;
+    let geminiUsage: AnalysisUsage | null = null;
     const analysisRaw = await deps.analyzeVideo(apiKey, compressedPath, prompt, {
       onRawResponse: (raw) => {
         geminiRawResponse = raw;
+      },
+      onUsage: (usage) => {
+        geminiUsage = usage;
       },
       onProgress: (p) => {
         // gemini.ts의 stage: uploading | processing | analyzing | validating
@@ -304,6 +310,14 @@ export async function runAnalysis(
       } catch (err) {
         // raw 저장 실패는 분석 자체 성공에 영향 없음. 로그만.
         console.warn('analysis.raw.txt 저장 실패 (계속 진행):', err);
+      }
+    }
+    // 토큰 사용량 별도 저장 (analysis.usage.json) — 분석 자체와 독립
+    if (geminiUsage) {
+      try {
+        await saveAnalysisUsage(projectId, geminiUsage);
+      } catch (err) {
+        console.warn('analysis.usage.json 저장 실패 (계속 진행):', err);
       }
     }
     // saveAnalysis 내부에서 status='analyzed'로 갱신됨

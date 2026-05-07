@@ -53,6 +53,10 @@ function editJsonPath(id: string): string {
   return join(projectDir(id), 'edit.json');
 }
 
+function usageJsonPath(id: string): string {
+  return join(projectDir(id), 'analysis.usage.json');
+}
+
 function historyDir(id: string): string {
   return join(projectDir(id), 'history');
 }
@@ -219,6 +223,13 @@ export async function getProject(id: string): Promise<ProjectBundle> {
     const raw = await readJson<unknown>(editJsonPath(id));
     bundle.edit = EditDecisionSchema.parse(raw);
   }
+  if (await pathExists(usageJsonPath(id))) {
+    try {
+      bundle.usage = await readJson<import('@shared/types').AnalysisUsage>(usageJsonPath(id));
+    } catch {
+      // usage 파일 손상은 치명적이지 않음 — 그냥 빈 채로
+    }
+  }
   return bundle;
 }
 
@@ -248,6 +259,39 @@ export async function updateProjectStatus(
   };
   await writeJsonAtomic(metaPath, next);
   return next;
+}
+
+/**
+ * 프로젝트 이름 변경. `project.json` 한 파일만 갱신 (다른 파일/디렉터리에 영향 X).
+ * 이름은 trim 후 1~100자로 정규화된 값을 반환.
+ */
+export async function renameProject(
+  id: string,
+  name: string,
+): Promise<{ name: string }> {
+  // projectJsonPath 내부에서 projectDir이 id 형식 검증.
+  const metaPath = projectJsonPath(id);
+  if (!(await pathExists(metaPath))) {
+    throw new Error('프로젝트를 찾을 수 없습니다.');
+  }
+
+  // IPC 레이어 zod에서도 검증하지만 서비스도 방어.
+  const trimmed = name.trim();
+  if (trimmed.length === 0) {
+    throw new Error('프로젝트 이름이 비어 있습니다.');
+  }
+  if (trimmed.length > 100) {
+    throw new Error('프로젝트 이름은 100자 이하여야 합니다.');
+  }
+
+  const current = ProjectSchema.parse(await readJson<unknown>(metaPath));
+  const next: Project = {
+    ...current,
+    name: trimmed,
+    updatedAt: nowIso(),
+  };
+  await writeJsonAtomic(metaPath, next);
+  return { name: trimmed };
 }
 
 export async function saveAnalysis(
@@ -294,6 +338,23 @@ export async function saveAnalysisRaw(
   const target = join(dir, 'analysis.raw.txt');
   // 단순 plain text 쓰기 (한 번만 호출되므로 atomic 불필요)
   await writeFile(target, rawText, 'utf8');
+  return { id };
+}
+
+/**
+ * Gemini 토큰 사용량을 프로젝트 폴더에 저장 (`analysis.usage.json`).
+ * 비용 추적/감사용. 분석 1회당 한 번 호출.
+ */
+export async function saveAnalysisUsage(
+  id: string,
+  usage: import('@shared/types').AnalysisUsage,
+): Promise<{ id: string }> {
+  const dir = projectDir(id);
+  if (!(await pathExists(projectJsonPath(id)))) {
+    throw new Error('프로젝트를 찾을 수 없습니다.');
+  }
+  await ensureDir(dir);
+  await writeJsonAtomic(usageJsonPath(id), usage);
   return { id };
 }
 

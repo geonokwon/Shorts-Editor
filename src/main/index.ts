@@ -1,5 +1,8 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
-import { join } from 'node:path';
+import { app, BrowserWindow, ipcMain, shell, protocol } from 'electron';
+import { join, extname } from 'node:path';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import type { IpcResponse, PingResult } from '@shared/types';
 import { registerSettingsHandlers } from './ipc/settings';
 import { registerProjectsHandlers } from './ipc/projects';
@@ -7,6 +10,123 @@ import { registerAnalysisHandlers } from './ipc/analysis';
 import { registerKnowledgeHandlers } from './ipc/knowledge';
 
 const isDev = !app.isPackaged;
+
+// dev 서버(http://localhost) origin에서 <video src="file://..."> 로딩이
+// Chromium 정책으로 차단되어, webSecurity:false로도 풀리지 않음.
+// 커스텀 스킴 app-media://로 디스크 파일을 직접 서빙.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'app-media',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+      bypassCSP: true,
+    },
+  },
+]);
+
+const VIDEO_MIME: Record<string, string> = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/x-m4v',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm',
+  '.avi': 'video/x-msvideo',
+};
+
+function guessMime(filePath: string): string {
+  return VIDEO_MIME[extname(filePath).toLowerCase()] ?? 'application/octet-stream';
+}
+
+function parseRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | null {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m) return null;
+  const startStr = m[1];
+  const endStr = m[2];
+  let start: number;
+  let end: number;
+  if (startStr === '' && endStr !== '') {
+    // suffix: "bytes=-500" → 마지막 500바이트
+    const suffix = Number.parseInt(endStr, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else if (startStr !== '' && endStr === '') {
+    start = Number.parseInt(startStr, 10);
+    end = size - 1;
+  } else if (startStr !== '' && endStr !== '') {
+    start = Number.parseInt(startStr, 10);
+    end = Math.min(size - 1, Number.parseInt(endStr, 10));
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || start >= size) {
+    return null;
+  }
+  return { start, end };
+}
+
+function registerMediaProtocol(): void {
+  protocol.handle('app-media', async (req) => {
+    try {
+      const url = new URL(req.url);
+      let filePath = decodeURI(url.pathname);
+      // Windows: "/C:/foo" → "C:/foo"
+      if (process.platform === 'win32' && /^\/[A-Za-z]:/.test(filePath)) {
+        filePath = filePath.slice(1);
+      }
+
+      const fileStat = await stat(filePath);
+      const size = fileStat.size;
+      const mime = guessMime(filePath);
+
+      const range = parseRange(req.headers.get('range'), size);
+
+      if (range) {
+        const { start, end } = range;
+        const chunkSize = end - start + 1;
+        const stream = createReadStream(filePath, { start, end });
+        // Node Readable → Web ReadableStream (Node 17+, Electron 33은 Node 20)
+        const body = Readable.toWeb(stream) as ReadableStream;
+        return new Response(body, {
+          status: 206,
+          headers: {
+            'Content-Type': mime,
+            'Content-Length': String(chunkSize),
+            'Content-Range': `bytes ${start}-${end}/${size}`,
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
+      const stream = createReadStream(filePath);
+      const body = Readable.toWeb(stream) as ReadableStream;
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': mime,
+          'Content-Length': String(size),
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-store',
+        },
+      });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT') {
+        return new Response('Not found', { status: 404 });
+      }
+      console.error('app-media protocol error:', err);
+      return new Response('Internal error', { status: 500 });
+    }
+  });
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -66,6 +186,7 @@ function registerIpcHandlers(): void {
 app
   .whenReady()
   .then(async () => {
+    registerMediaProtocol();
     registerIpcHandlers();
     // settings 핸들러는 safeStorage 사용 → whenReady 이후 등록 (G-007)
     registerSettingsHandlers();
