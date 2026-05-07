@@ -13,6 +13,7 @@ import {
   KNOWLEDGE_FORBIDDEN_SUBSTRINGS,
   KNOWLEDGE_MAX_FILE_BYTES,
   KNOWLEDGE_NAME_PATTERN,
+  normalizeKnowledgeName,
   type KnowledgeFile,
 } from '@shared/knowledge';
 
@@ -35,23 +36,29 @@ export function knowledgeRoot(): string {
   return join(app.getPath('userData'), 'knowledge');
 }
 
-function assertSafeName(name: string): void {
+/**
+ * 파일명 검증. macOS NFD 한글 대응을 위해 검증 전 NFC 정규화.
+ * 정규화된 이름을 반환 — 호출자는 이 값을 fs 작업에 사용해야 일관됨.
+ */
+function assertSafeName(name: string): string {
   if (!name || typeof name !== 'string') {
     throw new Error('파일명이 비어 있습니다.');
   }
-  if (name.length > 200) {
+  const normalized = normalizeKnowledgeName(name);
+  if (normalized.length > 200) {
     throw new Error('파일명이 너무 깁니다. (200자 이내)');
   }
   for (const sub of KNOWLEDGE_FORBIDDEN_SUBSTRINGS) {
-    if (name.includes(sub)) {
+    if (normalized.includes(sub)) {
       throw new Error('파일명에 사용할 수 없는 문자가 포함되어 있습니다.');
     }
   }
-  if (!KNOWLEDGE_NAME_PATTERN.test(name)) {
+  if (!KNOWLEDGE_NAME_PATTERN.test(normalized)) {
     throw new Error(
       '파일명 형식이 올바르지 않습니다. (한글/영문/숫자/공백/_/-/. 만 허용, 확장자 .md 또는 .json)',
     );
   }
+  return normalized;
 }
 
 function kindFromName(name: string): 'md' | 'json' {
@@ -116,9 +123,13 @@ export async function listKnowledge(): Promise<KnowledgeFile[]> {
 
   for (const entry of entries) {
     if (!entry.isFile()) continue;
-    if (!KNOWLEDGE_NAME_PATTERN.test(entry.name)) continue;
+    // macOS: 디스크에 NFD로 저장된 한글 파일명 → NFC로 정규화 후 검증
+    const normalized = normalizeKnowledgeName(entry.name);
+    if (!KNOWLEDGE_NAME_PATTERN.test(normalized)) continue;
     try {
-      out.push(await fileMeta(entry.name));
+      // fileMeta는 디스크 stat이라 원본 entry.name을 사용해야 안전
+      const meta = await fileMeta(entry.name);
+      out.push({ ...meta, name: normalized });
     } catch {
       // stat 실패한 항목은 스킵
     }
@@ -132,59 +143,59 @@ export async function listKnowledge(): Promise<KnowledgeFile[]> {
 export async function readKnowledge(
   name: string,
 ): Promise<{ name: string; content: string }> {
-  assertSafeName(name);
-  const full = join(knowledgeRoot(), name);
+  const safe = assertSafeName(name);
+  const full = join(knowledgeRoot(), safe);
   if (!(await pathExists(full))) {
     throw new Error('해당 지침 파일을 찾을 수 없습니다.');
   }
   const content = await readFile(full, 'utf8');
-  return { name, content };
+  return { name: safe, content };
 }
 
 export async function uploadKnowledge(
   name: string,
   content: string,
 ): Promise<KnowledgeFile> {
-  assertSafeName(name);
+  const safe = assertSafeName(name);
   if (typeof content !== 'string') {
     throw new Error('파일 내용이 올바르지 않습니다.');
   }
   assertContentSize(content);
   await ensureDir(knowledgeRoot());
-  const full = join(knowledgeRoot(), name);
+  const full = join(knowledgeRoot(), safe);
   await writeFileAtomic(full, content);
-  return fileMeta(name);
+  return fileMeta(safe);
 }
 
 export async function updateKnowledge(
   name: string,
   content: string,
 ): Promise<KnowledgeFile> {
-  assertSafeName(name);
+  const safe = assertSafeName(name);
   if (typeof content !== 'string') {
     throw new Error('파일 내용이 올바르지 않습니다.');
   }
   assertContentSize(content);
-  const full = join(knowledgeRoot(), name);
+  const full = join(knowledgeRoot(), safe);
   if (!(await pathExists(full))) {
     throw new Error('해당 지침 파일을 찾을 수 없습니다.');
   }
   await writeFileAtomic(full, content);
-  return fileMeta(name);
+  return fileMeta(safe);
 }
 
 export async function renameKnowledge(
   oldName: string,
   newName: string,
 ): Promise<KnowledgeFile> {
-  assertSafeName(oldName);
-  assertSafeName(newName);
-  if (oldName === newName) {
-    return fileMeta(oldName);
+  const safeOld = assertSafeName(oldName);
+  const safeNew = assertSafeName(newName);
+  if (safeOld === safeNew) {
+    return fileMeta(safeOld);
   }
   const root = knowledgeRoot();
-  const oldPath = join(root, oldName);
-  const newPath = join(root, newName);
+  const oldPath = join(root, safeOld);
+  const newPath = join(root, safeNew);
   if (!(await pathExists(oldPath))) {
     throw new Error('원본 파일을 찾을 수 없습니다.');
   }
@@ -192,19 +203,19 @@ export async function renameKnowledge(
     throw new Error('이미 같은 이름의 파일이 있습니다.');
   }
   await rename(oldPath, newPath);
-  return fileMeta(newName);
+  return fileMeta(safeNew);
 }
 
 export async function deleteKnowledge(
   name: string,
 ): Promise<{ name: string }> {
-  assertSafeName(name);
-  const full = join(knowledgeRoot(), name);
+  const safe = assertSafeName(name);
+  const full = join(knowledgeRoot(), safe);
   if (!(await pathExists(full))) {
     throw new Error('해당 지침 파일을 찾을 수 없습니다.');
   }
   await rm(full, { force: true });
-  return { name };
+  return { name: safe };
 }
 
 /**

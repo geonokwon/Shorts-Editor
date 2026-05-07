@@ -2,8 +2,14 @@ import {
   KNOWLEDGE_FORBIDDEN_SUBSTRINGS,
   KNOWLEDGE_MAX_FILE_BYTES,
   KNOWLEDGE_NAME_PATTERN,
+  normalizeKnowledgeName,
   type KnowledgeFile,
 } from '@shared/knowledge';
+
+/** 사용자 입력/드롭 파일명을 백엔드 저장 형태(NFC)로 정규화. */
+export function normalizeForUpload(name: string): string {
+  return normalizeKnowledgeName(name).trim();
+}
 
 /** 파일명 검증 결과. 유효하면 ok=true, 아니면 사유 한국어 메시지. */
 export interface NameValidation {
@@ -16,17 +22,18 @@ export interface NameValidation {
  * (백엔드 `assertSafeName`이 최종 권위지만 UX 상 미리 거른다.)
  */
 export function validateKnowledgeName(name: string): NameValidation {
-  const trimmed = name.trim();
-  if (!trimmed) return { ok: false, reason: '파일명을 입력해주세요.' };
+  // macOS는 한글 파일명을 NFD로 주는 경우가 많음. NFC로 통일 후 검증.
+  const normalized = normalizeKnowledgeName(name).trim();
+  if (!normalized) return { ok: false, reason: '파일명을 입력해주세요.' };
   for (const bad of KNOWLEDGE_FORBIDDEN_SUBSTRINGS) {
-    if (trimmed.includes(bad)) {
+    if (normalized.includes(bad)) {
       return {
         ok: false,
         reason: `파일명에 "${bad}" 문자는 사용할 수 없습니다.`,
       };
     }
   }
-  if (!KNOWLEDGE_NAME_PATTERN.test(trimmed)) {
+  if (!KNOWLEDGE_NAME_PATTERN.test(normalized)) {
     return {
       ok: false,
       reason:

@@ -92,3 +92,12 @@ export const KNOWLEDGE_FORBIDDEN_SUBSTRINGS: readonly string[] = [
   '/',
   '\\',
 ];
+
+/**
+ * 파일명을 NFC로 정규화. macOS는 한글 파일명을 NFD(분해형)로 저장하기 때문에
+ * `[가-힣]` (U+AC00~U+D7A3, 완성형) 매칭이 안 되므로 합성형으로 통일.
+ * 모든 검증·저장·읽기 진입점에서 호출.
+ */
+export function normalizeKnowledgeName(name: string): string {
+  return typeof name === 'string' ? name.normalize('NFC') : name;
+}

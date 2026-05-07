@@ -16,6 +16,7 @@ import KnowledgeRenameModal from '../components/knowledge/KnowledgeRenameModal';
 import KnowledgeDeleteModal from '../components/knowledge/KnowledgeDeleteModal';
 import KnowledgeOverwriteModal from '../components/knowledge/KnowledgeOverwriteModal';
 import {
+  normalizeForUpload,
   sortKnowledgeFiles,
   validateKnowledgeName,
   validateKnowledgeSize,
@@ -140,7 +141,9 @@ export default function S8Knowledge() {
     async (files: File[]): Promise<void> => {
       const accepted: PendingUpload[] = [];
       for (const f of files) {
-        const nameCheck = validateKnowledgeName(f.name);
+        // macOS NFD 한글 대응: 정규화된 이름으로 검증·저장
+        const normalizedName = normalizeForUpload(f.name);
+        const nameCheck = validateKnowledgeName(normalizedName);
         if (!nameCheck.ok) {
           pushToast(
             'error',
@@ -158,7 +161,7 @@ export default function S8Knowledge() {
         }
         try {
           const text = await f.text();
-          accepted.push({ name: f.name, content: text });
+          accepted.push({ name: normalizedName, content: text });
         } catch {
           pushToast('error', `"${f.name}" 본문을 읽을 수 없습니다.`);
         }
