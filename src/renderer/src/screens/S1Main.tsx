@@ -141,15 +141,19 @@ export default function S1Main() {
       setError('파일 경로를 읽을 수 없습니다. 파일을 다시 선택해주세요.');
       return;
     }
+    // 메타데이터(특히 duration)는 best-effort. Chromium video element는
+    // HEVC/H.265, 일부 MKV, 일부 코덱을 못 읽음. 실패해도 막지 않고 0으로 진행 →
+    // 분석 단계의 ffmpeg가 실제 duration을 정확히 측정.
     const url = URL.createObjectURL(raw);
+    let duration = 0;
     try {
-      const duration = await readVideoDuration(url);
-      setFile({ path: filePath, name: raw.name, size: raw.size, duration });
+      duration = await readVideoDuration(url);
     } catch {
-      setError('영상 메타데이터를 읽을 수 없습니다. 파일이 손상됐을 수 있습니다.');
+      duration = 0;
     } finally {
       URL.revokeObjectURL(url);
     }
+    setFile({ path: filePath, name: raw.name, size: raw.size, duration });
   }, []);
 
   const handleDrop = useCallback(
@@ -338,7 +342,7 @@ function DropZone({
               {file.name}
             </p>
             <p className="mt-1 text-xs text-ink-faint mono">
-              {formatDuration(file.duration)}
+              {file.duration > 0 ? formatDuration(file.duration) : '길이 측정 보류'}
               {file.size > 0 && ` · ${formatBytes(file.size)}`}
             </p>
           </div>
@@ -481,13 +485,26 @@ function readVideoDuration(url: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const v = document.createElement('video');
     v.preload = 'metadata';
-    v.onloadedmetadata = (): void => {
-      resolve(v.duration || 0);
+    const cleanup = (): void => {
+      v.onloadedmetadata = null;
+      v.onerror = null;
       v.src = '';
+      clearTimeout(timer);
+    };
+    // Chromium video가 일부 컨테이너에서 loadedmetadata 자체를 안 fire하는 경우 방어
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve(0);
+    }, 3000);
+    v.onloadedmetadata = (): void => {
+      const d = v.duration;
+      cleanup();
+      // duration이 NaN/Infinity/0이면 0으로 정규화 (스트리밍 추정 안 되는 컨테이너)
+      resolve(Number.isFinite(d) && d > 0 ? d : 0);
     };
     v.onerror = (): void => {
+      cleanup();
       reject(new Error('metadata load failed'));
-      v.src = '';
     };
     v.src = url;
   });
