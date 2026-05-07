@@ -130,9 +130,15 @@ export default function S1Main() {
       setError(`지원하지 않는 형식입니다. (${VIDEO_EXTS.join(', ')} 만 가능)`);
       return;
     }
-    const filePath = (raw as File & { path?: string }).path;
+    // Electron 32+: File.path 비표준 속성 제거됨 → webUtils.getPathForFile 사용
+    let filePath = '';
+    try {
+      filePath = window.api.fs.getPathForFile(raw);
+    } catch {
+      // ignore — 아래 빈 문자열 검사에서 처리
+    }
     if (!filePath) {
-      setError('파일 경로를 읽을 수 없습니다. 파일 선택 다이얼로그로 다시 시도해주세요.');
+      setError('파일 경로를 읽을 수 없습니다. 파일을 다시 선택해주세요.');
       return;
     }
     const url = URL.createObjectURL(raw);

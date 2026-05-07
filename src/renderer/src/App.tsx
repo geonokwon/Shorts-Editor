@@ -25,6 +25,7 @@ declare global {
       settings: SettingsApi;
       projects: ProjectsApi;
       knowledge: KnowledgeApi;
+      fs: { getPathForFile: (file: File) => string };
       /** 분석 채널은 architect 에이전트가 추가 예정. 없을 수 있음. */
       analysis?: AnalysisApi;
     };

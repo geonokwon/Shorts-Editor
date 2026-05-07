@@ -1,4 +1,9 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import {
+  contextBridge,
+  ipcRenderer,
+  webUtils,
+  type IpcRendererEvent,
+} from 'electron';
 import type { IpcResponse } from '@shared/types';
 import type { IpcChannel, IpcArgs, IpcResult, SettingsApi } from '@shared/settings';
 import type {
@@ -118,6 +123,11 @@ const api = {
   projects,
   analysis,
   knowledge,
+  // Electron 32+에서 File.path 비표준 속성이 제거됨 (보안). 드롭/선택된
+  // File 객체로부터 절대 경로를 얻는 공식 API.
+  fs: {
+    getPathForFile: (file: File): string => webUtils.getPathForFile(file),
+  },
 };
 
 
