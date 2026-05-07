@@ -8,6 +8,7 @@ import { registerSettingsHandlers } from './ipc/settings';
 import { registerProjectsHandlers } from './ipc/projects';
 import { registerAnalysisHandlers } from './ipc/analysis';
 import { registerKnowledgeHandlers } from './ipc/knowledge';
+import { registerProcessHandlers } from './ipc/process';
 
 const isDev = !app.isPackaged;
 
@@ -194,6 +195,8 @@ app
     registerKnowledgeHandlers();
     // analysis 파이프라인은 settings/projects/knowledge 모두 의존 → 마지막에 등록
     registerAnalysisHandlers();
+    // process(ffmpeg) 파이프라인은 projects/edit.json에 의존
+    registerProcessHandlers();
     createWindow();
 
     app.on('activate', () => {

@@ -636,3 +636,26 @@
 - 다음 단계:
   - M9 처리 파이프라인 통합 (cut→concat→9:16→burn subs + S4/S5 화면)
 
+
+---
+
+## 2026-05-07 14:30~ - M9 처리 파이프라인 통합
+- 상태: 완료 (수동 테스트 대기)
+- 마일스톤: M9
+- 영향 받은 파일:
+  - 신규: `src/shared/process-ipc.ts`, `src/main/ipc/process.ts`, `src/main/services/process-pipeline.ts`
+  - 신규: `src/renderer/src/lib/process-ipc.ts`, `src/renderer/src/screens/S4Process.tsx`, `src/renderer/src/screens/S5Result.tsx`
+  - 수정: `src/main/index.ts` (registerProcessHandlers 추가), `src/preload/index.ts` (process API 노출), `src/renderer/src/App.tsx` (라우팅 교체), `docs/02_기술아키텍처.md`
+- 작업 내용 (3개 에이전트 병렬):
+  - **electron-architect**: process-ipc.ts 타입 + STAGE_RANGE, ipc/process.ts 핸들러(zod 검증, lazy require로 pipeline 모듈 가용성 확보), preload `window.api.process` 노출.
+  - **video-engineer**: process-pipeline.ts (`runProcess` / `cancelProcess`). cutSegment(precise) → concatClips (단일 clip은 스킵) → convertToVertical → ASS write + burnSubtitles → 출력 폴더로 이동. 단계별 ffmpeg progress를 STAGE_RANGE 안으로 매핑. ProcessCancelledError로 취소 분리. 임시 파일 finally 정리.
+  - **frontend-engineer**: S4Process(7단계 체크리스트 + 진행바 + 취소 + 완료 자동 이동), S5Result(outputPath 표시 + 폴더 열기/편집기/메인 버튼).
+- 발견한 이슈/결정:
+  - shell.openPath용 IPC가 없어 "처리된 영상 직접 열기" 버튼 보류, "출력 폴더 열기"로 폴백 (기존 projects.openFolder 활용).
+  - process-pipeline.ts를 lazy require로 import — typecheck/빌드 안전성을 위해.
+  - 단일 clip 케이스는 concat 스킵 (불필요한 재인코딩 회피).
+  - cutSegment는 precise 모드 고정 — 자막 타이밍 정확성 위해 keyframe imprecision 허용 X (G-301).
+- 다음 단계:
+  - 수동 테스트: 영상 1개 끝까지 (분석 → 편집 → 처리 → 결과 영상 확인)
+  - M10 프리셋 + UX 다듬기 또는 사용자가 발견한 이슈 우선
+

@@ -14,10 +14,11 @@ import S0Onboarding from './screens/S0Onboarding';
 import S1Main from './screens/S1Main';
 import S2Analyze from './screens/S2Analyze';
 import S3Editor from './screens/S3Editor';
+import S4Process from './screens/S4Process';
+import S5Result from './screens/S5Result';
 import S6Projects from './screens/S6Projects';
 import S7Settings from './screens/S7Settings';
 import S8Knowledge from './screens/S8Knowledge';
-import PlaceholderScreen from './screens/PlaceholderScreen';
 import type { AnalysisApi } from './lib/analysis-ipc';
 
 declare global {
@@ -123,26 +124,8 @@ export default function App() {
         <Route path="/projects/:id/main" element={<S1Main />} />
         <Route path="/projects/:id/analyze" element={<S2Analyze />} />
         <Route path="/projects/:id/edit" element={<S3Editor />} />
-        <Route
-          path="/projects/:id/process"
-          element={
-            <PlaceholderScreen
-              screenId="S4"
-              title="처리 진행 중"
-              subtitle="ffmpeg로 구간을 자르고 자막을 입히는 단계입니다. M9 작업으로 곧 활성화됩니다."
-            />
-          }
-        />
-        <Route
-          path="/projects/:id/result"
-          element={
-            <PlaceholderScreen
-              screenId="S5"
-              title="결과 화면"
-              subtitle="처리된 숏츠 영상을 미리 보고 폴더에서 열 수 있는 화면입니다. M9 작업으로 곧 활성화됩니다."
-            />
-          }
-        />
+        <Route path="/projects/:id/process" element={<S4Process />} />
+        <Route path="/projects/:id/result" element={<S5Result />} />
       </Routes>
     </HashRouter>
   );

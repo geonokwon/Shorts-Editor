@@ -22,6 +22,16 @@ import {
   type AnalysisProgressEvent,
   type AnalysisResultOf,
 } from '@shared/analysis-ipc';
+import {
+  PROCESS_EVENT,
+  type ProcessApi,
+  type ProcessArgs,
+  type ProcessChannel,
+  type ProcessCompleteEvent,
+  type ProcessErrorEvent,
+  type ProcessProgressEvent,
+  type ProcessResultOf,
+} from '@shared/process-ipc';
 import type {
   KnowledgeApi,
   KnowledgeArgs,
@@ -51,6 +61,15 @@ function invokeAnalysis<K extends AnalysisChannel>(
 ): Promise<IpcResponse<AnalysisResultOf<K>>> {
   return ipcRenderer.invoke(channel, ...args) as Promise<
     IpcResponse<AnalysisResultOf<K>>
+  >;
+}
+
+function invokeProcess<K extends ProcessChannel>(
+  channel: K,
+  ...args: ProcessArgs<K>
+): Promise<IpcResponse<ProcessResultOf<K>>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<
+    IpcResponse<ProcessResultOf<K>>
   >;
 }
 
@@ -106,6 +125,16 @@ const analysis: AnalysisApi = {
   onError: (cb) => subscribe<AnalysisErrorEvent>(ANALYSIS_EVENT.error, cb),
 };
 
+const process: ProcessApi = {
+  start: (input) => invokeProcess('process:start', input),
+  cancel: (input) => invokeProcess('process:cancel', input),
+  onProgress: (cb) =>
+    subscribe<ProcessProgressEvent>(PROCESS_EVENT.progress, cb),
+  onComplete: (cb) =>
+    subscribe<ProcessCompleteEvent>(PROCESS_EVENT.complete, cb),
+  onError: (cb) => subscribe<ProcessErrorEvent>(PROCESS_EVENT.error, cb),
+};
+
 const knowledge: KnowledgeApi = {
   list: () => invokeKnowledge('knowledge:list'),
   read: (name) => invokeKnowledge('knowledge:read', name),
@@ -124,6 +153,7 @@ const api = {
   settings,
   projects,
   analysis,
+  process,
   knowledge,
   // Electron 32+에서 File.path 비표준 속성이 제거됨 (보안). 드롭/선택된
   // File 객체로부터 절대 경로를 얻는 공식 API.
