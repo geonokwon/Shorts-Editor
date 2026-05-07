@@ -12,6 +12,11 @@ on:
 permissions:
   contents: write   # Release 생성/업로드용
 
+env:
+  # Node 20 deprecation(2026-06) 대비 — actions/* 내부 런타임을 Node 24로 옵트인.
+  # checkout@v4 / setup-node@v4가 자동으로 Node 24에서 실행됨.
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
 jobs:
   build:
     name: Build (${{ matrix.os }})
