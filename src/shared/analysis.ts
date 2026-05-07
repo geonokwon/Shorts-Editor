@@ -37,6 +37,23 @@ export const AnalysisResultSchema = z.object({
   subtitles: z.array(SubtitleSchema),
   music_mood: z.enum(['upbeat', 'calm', 'dramatic', 'none']),
   /**
+   * AI가 영상 콘텐츠를 본 종합 분석 — 주제/장르/톤/타겟 추정 등 자유 문장.
+   * 사용자가 검토 단계에서 모델 이해도 점검용. 빈 문자열도 허용 (모델이 판단 보류 시).
+   */
+  videoAnalysis: z.string(),
+  /**
+   * 사용자 지침에서 정의한 추가 분석 섹션들. 모델이 지침 항목별로 title/content를 채움.
+   * 지침에 추가 분석 요구가 없으면 빈 배열. UI는 항목마다 접기/펼치기 패널로 노출.
+   */
+  customSections: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(60),
+        content: z.string(),
+      }),
+    )
+    .default([]),
+  /**
    * 원본 음성 전체 받아쓰기 (원어 그대로, 한국어든 영어든).
    * 영상 전체의 음성을 시간 순서대로 한 덩어리 텍스트로 정리.
    * 음성이 전혀 없으면 빈 문자열도 허용 (스키마는 required지만 내용은 비울 수 있음).

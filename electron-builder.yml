@@ -7,6 +7,10 @@ files:
   - out/**/*
   - package.json
   - "!**/.DS_Store"
+extraResources:
+  # resources/fonts(Pretendard 등)를 packaged app의 process.resourcesPath/resources/ 아래로 복사
+  - from: resources
+    to: resources
 asarUnpack:
   - resources/**
   - "**/node_modules/ffmpeg-static/**"

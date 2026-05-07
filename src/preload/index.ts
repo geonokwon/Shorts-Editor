@@ -38,6 +38,12 @@ import type {
   KnowledgeChannel,
   KnowledgeResult,
 } from '@shared/knowledge';
+import type {
+  SystemApi,
+  SystemArgs,
+  SystemChannel,
+  SystemResult,
+} from '@shared/system';
 
 function invoke<K extends IpcChannel>(
   channel: K,
@@ -82,6 +88,15 @@ function invokeKnowledge<K extends KnowledgeChannel>(
   >;
 }
 
+function invokeSystem<K extends SystemChannel>(
+  channel: K,
+  ...args: SystemArgs<K>
+): Promise<IpcResponse<SystemResult<K>>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<
+    IpcResponse<SystemResult<K>>
+  >;
+}
+
 /** event 채널 구독 헬퍼. unsubscribe 함수 반환. */
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T): void => cb(payload);
@@ -113,6 +128,7 @@ const projects: ProjectsApi = {
   restoreHistory: (id, filename) =>
     invokeProjects('projects:restoreHistory', id, filename),
   openFolder: (id) => invokeProjects('projects:openFolder', id),
+  revealOutput: (id) => invokeProjects('projects:revealOutput', id),
 };
 
 const analysis: AnalysisApi = {
@@ -135,6 +151,10 @@ const process: ProcessApi = {
   onError: (cb) => subscribe<ProcessErrorEvent>(PROCESS_EVENT.error, cb),
 };
 
+const system: SystemApi = {
+  listFonts: () => invokeSystem('system:listFonts'),
+};
+
 const knowledge: KnowledgeApi = {
   list: () => invokeKnowledge('knowledge:list'),
   read: (name) => invokeKnowledge('knowledge:read', name),
@@ -155,6 +175,7 @@ const api = {
   analysis,
   process,
   knowledge,
+  system,
   // Electron 32+에서 File.path 비표준 속성이 제거됨 (보안). 드롭/선택된
   // File 객체로부터 절대 경로를 얻는 공식 API.
   fs: {

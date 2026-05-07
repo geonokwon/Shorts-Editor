@@ -408,6 +408,7 @@ function SubtitleOverlay({
   const emphasis = subtitle.emphasis ?? [];
 
   // 사용자가 텍스트에 "/" 를 넣으면 줄바꿈으로 처리 (앞뒤 공백 제거).
+  // (시간 분할은 음성 싱크가 안 맞아서 비활성화됨)
   const lines = text
     .split('/')
     .map((s) => s.trim())

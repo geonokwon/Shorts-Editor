@@ -10,6 +10,7 @@ import type { ElectronApi } from '@shared/types';
 import type { SettingsApi, SettingsSnapshot } from '@shared/settings';
 import type { ProjectsApi } from '@shared/projects';
 import type { KnowledgeApi } from '@shared/knowledge';
+import type { SystemApi } from '@shared/system';
 import S0Onboarding from './screens/S0Onboarding';
 import S1Main from './screens/S1Main';
 import S2Analyze from './screens/S2Analyze';
@@ -27,6 +28,7 @@ declare global {
       settings: SettingsApi;
       projects: ProjectsApi;
       knowledge: KnowledgeApi;
+      system: SystemApi;
       fs: { getPathForFile: (file: File) => string };
       /** 분석 채널은 architect 에이전트가 추가 예정. 없을 수 있음. */
       analysis?: AnalysisApi;

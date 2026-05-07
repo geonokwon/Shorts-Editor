@@ -47,21 +47,25 @@ export const EMPHASIS_COLOR = '&H00FFFF&'; // yellow
 
 /**
  * 한글 폰트 기본값.
- * macOS: 'Apple SD Gothic Neo' (기본 내장)
- * Windows: 'Malgun Gothic' (기본 내장)
- * Linux / fallback: 'Noto Sans CJK KR' (별도 설치 필요)
  *
- * 빌드 시 폰트 번들은 M11에서 처리. M8은 시스템 폰트 사용.
+ * 웹 미리보기와 burn-in 자막 폰트를 일치시키기 위해 'Pretendard' 우선.
+ * - 사용자 시스템에 Pretendard 설치돼있으면 fontconfig/CoreText가 자동 매칭
+ * - 미설치 시 libass가 다음 시스템 폰트로 폴백 (macOS: Apple SD Gothic Neo,
+ *   Windows: Malgun Gothic, Linux: 사용 가능한 CJK 폰트)
+ *
+ * M11에서 Pretendard를 resources/fonts에 번들해서 미설치 머신에서도
+ * 동일 폰트가 보장되게 할 예정.
  */
 export function getDefaultFont(): string {
-  switch (process.platform) {
-    case 'darwin':
-      return 'Apple SD Gothic Neo';
-    case 'win32':
-      return 'Malgun Gothic';
-    default:
-      return 'Noto Sans CJK KR';
-  }
+  return 'Pretendard';
+}
+
+/**
+ * 사용자 선택 폰트 패밀리를 반환. 미선택 시 'Pretendard' 폴백.
+ * ass.ts의 generateAss에서 getDefaultFont 대신 이 함수를 사용.
+ */
+export function resolveSubtitleFont(userFamily?: string): string {
+  return userFamily?.trim() || 'Pretendard';
 }
 
 /**
@@ -91,8 +95,10 @@ export function buildStyleLine(
   return (
     `Style: ${name},${fontFamily},${fontSize},` +
     `${white},${white},${black},${transparent},` +
-    // Bold=0, Italic=0, Underline=0, StrikeOut=0
-    `0,0,0,0,` +
+    // Bold=1: resources/fonts/ 에 Bold 웨이트 파일만 번들되어 있음.
+    // Bold=0(Regular)를 요청하면 libass가 매칭 폰트를 못 찾고 시스템 폴백.
+    // Italic=0, Underline=0, StrikeOut=0
+    `1,0,0,0,` +
     // ScaleX=100, ScaleY=100, Spacing=0, Angle=0
     `100,100,0,0,` +
     // BorderStyle=1(outline+shadow), Outline=3, Shadow=1

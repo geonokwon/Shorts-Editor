@@ -14,6 +14,7 @@ import {
   flushAutoSave,
   useAutoSave,
 } from '../components/editor/useAutoSave';
+import CollapsiblePanel from '../components/editor/CollapsiblePanel';
 import { useEditorStore } from '../store/editor';
 import {
   outputToOriginalTime,
@@ -383,6 +384,8 @@ function S3EditorReady({
               sourcePath={project.sourceVideo}
               sourceDuration={project.sourceDuration}
             />
+            <VideoAnalysisPanel />
+            <CustomSectionsPanel />
             <TranscriptPanel />
           </div>
 
@@ -433,9 +436,60 @@ function formatDur(sec: number): string {
 }
 
 /**
+ * AI가 영상 전체를 본 종합 분석 (주제/장르/톤/타겟 등 자유 문장).
+ * 빈 문자열이면 패널 미표시. 기본 펼친 상태 — 분석 내용은 자주 봐야 함.
+ */
+function VideoAnalysisPanel() {
+  const videoAnalysis = useEditorStore((s) => s.edit?.videoAnalysis ?? '');
+  const trimmed = videoAnalysis.trim();
+  if (trimmed.length === 0) return null;
+
+  return (
+    <CollapsiblePanel title="AI 영상 분석" defaultOpen>
+      <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+        {videoAnalysis}
+      </p>
+    </CollapsiblePanel>
+  );
+}
+
+/**
+ * 사용자 지침 기반 추가 분석 섹션들. 각 섹션은 그 자체로 독립적인 CollapsiblePanel.
+ * 2단 드롭다운 구조: 외곽 컨테이너 1개("지침 추가 분석") 안에 각 섹션이 또 드롭다운.
+ * 빈 배열이면 아무 것도 렌더하지 않음.
+ * 외곽은 기본 펼침(섹션 N개 보유 알림용), 내부 각 섹션은 기본 접힘.
+ */
+function CustomSectionsPanel() {
+  const sections = useEditorStore((s) => s.edit?.customSections ?? []);
+  if (sections.length === 0) return null;
+
+  return (
+    <CollapsiblePanel
+      title={`지침 추가 분석 · ${sections.length}개 항목`}
+      defaultOpen
+    >
+      <div className="space-y-2">
+        {sections.map((sec, idx) => (
+          <CollapsiblePanel
+            key={`${idx}-${sec.title}`}
+            title={sec.title}
+            preview={makePreview(sec.content, 60)}
+          >
+            <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+              {sec.content}
+            </p>
+          </CollapsiblePanel>
+        ))}
+      </div>
+    </CollapsiblePanel>
+  );
+}
+
+/**
  * 영상 전체 음성 전사(원어) + 한국어 번역 표시.
  * 두 필드 모두 비어있으면 패널을 띄우지 않음.
  * 원본=번역 동일(원본이 한국어인 경우)이면 번역 블록은 생략.
+ * 기본 접힌 상태 — 길이가 길면 화면을 많이 차지함.
  */
 function TranscriptPanel() {
   const transcript = useEditorStore((s) => s.edit?.transcript ?? '');
@@ -449,35 +503,38 @@ function TranscriptPanel() {
     return null;
   }
 
+  // 닫혀 있을 때 미리보기: transcript 우선, 없으면 translation. 50자 + ...
+  const previewSource = hasTranscript ? transcript : translation;
+  const preview = makePreview(previewSource, 50);
+
   return (
-    <section className="rounded-[var(--radius-card)] border border-line-soft bg-canvas-soft overflow-hidden">
-      <header className="border-b border-line-soft px-3 py-2 bg-canvas-soft/70">
-        <p className="text-[11px] uppercase tracking-widest text-ink-faint font-mono">
-          음성 전사 · 번역
-        </p>
-      </header>
-      <div className="p-3 space-y-3 text-sm">
-        {hasTranscript && (
-          <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
-              영상 전체 원본
-            </p>
-            <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
-              {transcript}
-            </p>
-          </div>
-        )}
-        {hasTranslation && !sameAsTranscript && (
-          <div className="space-y-1">
-            <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
-              영상 전체 한국어 번역
-            </p>
-            <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
-              {translation}
-            </p>
-          </div>
-        )}
-      </div>
-    </section>
+    <CollapsiblePanel title="음성 전사 · 번역" preview={preview}>
+      {hasTranscript && (
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
+            영상 전체 원본
+          </p>
+          <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+            {transcript}
+          </p>
+        </div>
+      )}
+      {hasTranslation && !sameAsTranscript && (
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-wider text-ink-faint font-mono">
+            영상 전체 한국어 번역
+          </p>
+          <p className="kr-body whitespace-pre-wrap text-ink leading-relaxed">
+            {translation}
+          </p>
+        </div>
+      )}
+    </CollapsiblePanel>
   );
+}
+
+function makePreview(text: string, maxLen: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= maxLen) return flat;
+  return flat.slice(0, maxLen) + '…';
 }

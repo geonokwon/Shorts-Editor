@@ -155,6 +155,10 @@ export async function runProcess(
     emitter: ProcessEmitter;
     hooks?: ProcessHooks;
     deps?: ProcessDeps;
+    /** 사용자가 선택한 자막 폰트 패밀리 (미선택 시 undefined → Pretendard 폴백) */
+    fontFamily?: string;
+    /** 사용자 폰트의 실제 파일 경로 (fontsdir 결정에 사용) */
+    fontFile?: string;
   },
 ): Promise<void> {
   const { emitter, hooks } = ctx;
@@ -349,10 +353,11 @@ export async function runProcess(
     const subtitleStyle: SubtitleStyle =
       (bundle.project.options.subtitleStyle as SubtitleStyle) ?? 'simple';
 
-    // ASS 파일 생성 후 디스크 저장
-    await writeAssFile(subtitles, { style: subtitleStyle }, assPath);
+    // ASS 파일 생성 후 디스크 저장 (사용자 선택 폰트 패밀리 전달)
+    await writeAssFile(subtitles, { style: subtitleStyle, fontFamily: ctx.fontFamily }, assPath);
 
     await deps.burnSubtitles(verticalPath, assPath, burnedPath, {
+      fontFile: ctx.fontFile,
       onProgress: (p) => {
         emitProgress(
           emitter,

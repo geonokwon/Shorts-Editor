@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { SettingsSnapshot } from '@shared/settings';
+import SubtitleFontPicker from '../components/SubtitleFontPicker';
 
 export default function S7Settings() {
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null);
@@ -214,6 +215,9 @@ export default function S7Settings() {
             폴더 변경
           </button>
         </section>
+
+        {/* 기본 자막 폰트 */}
+        <SubtitleFontPicker />
 
         {message && (
           <div

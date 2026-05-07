@@ -98,7 +98,9 @@ export default function S1Main() {
     return () => window.removeEventListener('focus', onFocus);
   }, [loadKnowledge]);
 
-  // 재진입(`/projects/:id/main`): 기존 프로젝트 정보 prefill
+  // 재진입(`/projects/:id/main`): 기존 프로젝트 정보 prefill.
+  // 이미 분석된(또는 처리 실패해도 analysis.json 보존된) 프로젝트면 분석 화면을
+  // 거치지 말고 바로 편집기로. 사용자가 의도적으로 재분석을 원하는 경우는 별도 흐름.
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
@@ -109,7 +111,17 @@ export default function S1Main() {
         setError(res.error ?? '프로젝트를 불러올 수 없습니다.');
         return;
       }
-      const proj = res.data.project;
+      const bundle = res.data;
+      const proj = bundle.project;
+
+      // 분석본이 디스크에 있으면 분석 단계 스킵 — S3로 직행.
+      // (status가 'failed'여도 analysis.json이 있으면 처리 단계만 실패한 것이므로
+      //  편집/재처리 가능한 상태)
+      if (bundle.analysis) {
+        navigate(`/projects/${id}/edit`, { replace: true });
+        return;
+      }
+
       setReentryName(proj.name);
       setFile({
         path: proj.sourceVideo,
@@ -121,7 +133,7 @@ export default function S1Main() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, navigate]);
 
   const acceptFile = useCallback(async (raw: File): Promise<void> => {
     setError(null);

@@ -43,7 +43,9 @@ export default function S5Result() {
 
   const handleOpenFolder = useCallback(async (): Promise<void> => {
     if (!id) return;
-    const res = await window.api.projects.openFolder(id);
+    // 출력 영상이 저장된 폴더를 Finder/Explorer에서 열고 그 파일을 highlight.
+    // (옛 openFolder는 프로젝트 메타 폴더 = analysis.raw.txt 등 있는 곳을 열어서 혼동 유발)
+    const res = await window.api.projects.revealOutput(id);
     if (!res.success) {
       push('error', res.error ?? '폴더를 열 수 없습니다.');
     }

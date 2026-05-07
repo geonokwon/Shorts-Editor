@@ -23,7 +23,11 @@ import {
  */
 export type ProcessPipelineEmitter = ProcessEmitter;
 
-const StartInputSchema = z.object({ projectId: z.string().min(1) });
+const StartInputSchema = z.object({
+  projectId: z.string().min(1),
+  fontFamily: z.string().optional(),
+  fontFile: z.string().optional(),
+});
 const CancelInputSchema = z.object({ projectId: z.string().min(1) });
 
 /**
@@ -88,7 +92,11 @@ export function registerProcessHandlers(): void {
     const emitter = buildEmitterFor(sender);
     // 의도적으로 await 하지 않음 — 즉시 invoke 응답을 돌려주고
     // 파이프라인은 백그라운드에서 진행되며 이벤트로 결과를 전달.
-    void runProcess(parsed.data.projectId, { emitter });
+    void runProcess(parsed.data.projectId, {
+      emitter,
+      fontFamily: parsed.data.fontFamily,
+      fontFile: parsed.data.fontFile,
+    });
     return { started: true };
   });
 

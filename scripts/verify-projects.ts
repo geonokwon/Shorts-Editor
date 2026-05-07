@@ -102,8 +102,10 @@ async function main(): Promise<void> {
       { start: 0, end: 2, text: '안녕하세요', position: 'bottom' },
     ],
     music_mood: 'upbeat',
+    videoAnalysis: '테스트 영상 분석',
     transcript: '안녕하세요, 시작합니다. 이게 하이라이트입니다.',
     translation: '안녕하세요, 시작합니다. 이게 하이라이트입니다.',
+    customSections: [],
   };
   await saveAnalysis(p1.id, analysis);
   assert(existsSync(join(tmpRoot, p1.id, 'analysis.json')), 'saveAnalysis: analysis.json 존재');

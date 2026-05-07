@@ -73,6 +73,11 @@ export interface ProjectsIPCMap {
     args: [id: string];
     result: { path: string };
   };
+  /** 처리된 출력 영상 파일을 Finder/Explorer에서 highlight (저장 폴더 열기 + 파일 선택). */
+  'projects:revealOutput': {
+    args: [id: string];
+    result: { path: string };
+  };
 }
 
 export type ProjectsChannel = keyof ProjectsIPCMap;
@@ -114,4 +119,5 @@ export interface ProjectsApi {
     filename: string,
   ) => Promise<IpcResponse<{ id: string; restoredFrom: string }>>;
   openFolder: (id: string) => Promise<IpcResponse<{ path: string }>>;
+  revealOutput: (id: string) => Promise<IpcResponse<{ path: string }>>;
 }

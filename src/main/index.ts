@@ -9,6 +9,7 @@ import { registerProjectsHandlers } from './ipc/projects';
 import { registerAnalysisHandlers } from './ipc/analysis';
 import { registerKnowledgeHandlers } from './ipc/knowledge';
 import { registerProcessHandlers } from './ipc/process';
+import { registerSystemHandlers } from './ipc/system';
 
 const isDev = !app.isPackaged;
 
@@ -197,6 +198,8 @@ app
     registerAnalysisHandlers();
     // process(ffmpeg) 파이프라인은 projects/edit.json에 의존
     registerProcessHandlers();
+    // system: OS 폰트 목록 등 정적 정보 (의존성 없음)
+    registerSystemHandlers();
     createWindow();
 
     app.on('activate', () => {

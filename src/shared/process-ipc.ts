@@ -23,10 +23,21 @@ export type ProcessStage =
   | 'saving'
   | 'done';
 
+/**
+ * process:start 입력.
+ * - fontFamily/fontFile: 사용자 자막 폰트 선택. 미지정이면 기본(Pretendard).
+ *   ASS burn-in 단계에서 ffmpeg fontfile= 또는 Style.Fontname 으로 적용.
+ */
+export interface ProcessStartInput {
+  projectId: string;
+  fontFamily?: string;
+  fontFile?: string;
+}
+
 /** invoke 채널 (요청-응답형) */
 export interface ProcessIPCMap {
   'process:start': {
-    args: [input: { projectId: string }];
+    args: [input: ProcessStartInput];
     result: { started: true };
   };
   'process:cancel': {
@@ -102,7 +113,7 @@ export const STAGE_RANGE: Record<ProcessStage, { lower: number; upper: number }>
 /** 렌더러에서 사용할 process API. preload contextBridge로 노출. */
 export interface ProcessApi {
   start: (
-    input: { projectId: string },
+    input: ProcessStartInput,
   ) => Promise<IpcResponse<{ started: true }>>;
   cancel: (
     input: { projectId: string },

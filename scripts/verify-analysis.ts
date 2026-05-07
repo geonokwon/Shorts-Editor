@@ -68,8 +68,10 @@ const DUMMY_ANALYSIS: AnalysisResult = {
     { start: 25, end: 30, text: '한참 뒤 자막', position: 'top' }, // 출력 길이 20초 초과 → 클램프 후 제거
   ],
   music_mood: 'upbeat',
+  videoAnalysis: '테스트 영상 분석',
   transcript: '테스트 원본 음성 전체 받아쓰기',
   translation: '테스트 원본 음성 전체 받아쓰기',
+  customSections: [],
 };
 
 interface Recorder {

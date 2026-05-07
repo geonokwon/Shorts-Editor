@@ -169,6 +169,30 @@ export async function runAnalysis(
   try {
     // 0. 프로젝트 검증
     const bundle = await getProject(projectId);
+
+    // 이미 분석이 완료된(analysis.json 존재) 프로젝트면 재분석 안 함.
+    // status가 'failed'(처리 실패)여도 분석본은 살아있으므로 즉시 complete 송출하고
+    // 호출자가 편집기로 navigate하도록 함. 명시적 "재분석" 트리거는 별도(향후 추가).
+    if (bundle.analysis) {
+      // status가 'failed'였다면 'analyzed'로 정리 (errorMessage 초기화)
+      if (bundle.project.status !== 'analyzed') {
+        await updateProjectStatus(projectId, {
+          status: 'analyzed',
+          errorMessage: '',
+        });
+      }
+      hooks?.onStageEnter?.('done');
+      emitProgress(
+        emitter,
+        projectId,
+        'done',
+        STAGE_RANGE.done.lower,
+        '이미 분석된 결과를 사용합니다.',
+      );
+      emitter.complete({ projectId, analysis: bundle.analysis });
+      return;
+    }
+
     if (!STARTABLE_STATUSES.has(bundle.project.status)) {
       throw new Error(
         `현재 상태(${bundle.project.status})에서는 분석을 시작할 수 없습니다.`,
@@ -181,7 +205,6 @@ export async function runAnalysis(
       throw new Error('원본 영상 파일을 찾을 수 없습니다.');
     }
 
-    // analysis.json 이미 있으면 거부 (saveAnalysis가 거부하지만 미리 점검)
     // 실패 후 재시도 시: errorMessage 초기화 위해 상태 갱신
     await updateProjectStatus(projectId, {
       status: 'analyzing',

@@ -34,8 +34,20 @@ const ANALYSIS_RESPONSE_SCHEMA = {
       },
     },
     music_mood: { type: Type.STRING, enum: ['upbeat', 'calm', 'dramatic', 'none'] },
+    videoAnalysis: { type: Type.STRING },
     transcript: { type: Type.STRING },
     translation: { type: Type.STRING },
+    customSections: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          content: { type: Type.STRING },
+        },
+        required: ['title', 'content'],
+      },
+    },
   },
   required: [
     'title',
@@ -43,6 +55,7 @@ const ANALYSIS_RESPONSE_SCHEMA = {
     'segments',
     'subtitles',
     'music_mood',
+    'videoAnalysis',
     'transcript',
     'translation',
   ],

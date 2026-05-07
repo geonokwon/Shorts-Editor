@@ -13,6 +13,7 @@ import {
   type ProcessProgressEvent,
   type ProcessStage,
 } from '../lib/process-ipc';
+import { usePreferencesStore } from '../store/preferences';
 
 type ProcessState =
   | { phase: 'loading' }
@@ -127,8 +128,13 @@ export default function S4Process() {
 
       unsubscribers.push(offProgress, offComplete, offError);
 
-      // start 호출
-      const startRes = await proc.start({ projectId: id });
+      // start 호출. 사용자가 S7에서 지정한 기본 자막 폰트(있다면)도 함께 전달.
+      const prefs = usePreferencesStore.getState();
+      const startRes = await proc.start({
+        projectId: id,
+        fontFamily: prefs.defaultSubtitleFontFamily,
+        fontFile: prefs.defaultSubtitleFontFile,
+      });
       if (cancelled) return;
       if (!startRes.success) {
         setState({

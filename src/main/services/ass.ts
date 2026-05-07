@@ -15,7 +15,7 @@ import {
   POSITION_PARAMS,
   SubtitleStyle,
   buildStyleLine,
-  getDefaultFont,
+  resolveSubtitleFont,
 } from './ass-styles.js';
 
 // 단어별 타이밍 정보 (카라오케 전용, Gemini가 제공 시 사용)
@@ -52,7 +52,7 @@ export interface AssGenOptions {
 export function generateAss(subtitles: Subtitle[], opts: AssGenOptions): string {
   const width = opts.width ?? 1080;
   const height = opts.height ?? 1920;
-  const fontFamily = opts.fontFamily ?? getDefaultFont();
+  const fontFamily = resolveSubtitleFont(opts.fontFamily);
   const fontSize = opts.fontSize ?? 80;
   const style = opts.style;
 
@@ -136,7 +136,8 @@ function buildEventsSection(subtitles: Subtitle[], style: SubtitleStyle): string
 
 /**
  * 사용자 텍스트 정규화: "/" → ASS 줄바꿈(\N), 실제 줄바꿈도 \N으로 통일.
- * 미리보기(SubtitleOverlay)의 text.split('/').map(s=>s.trim()).filter(s=>s.length>0) 과 동일 로직.
+ * 미리보기(SubtitleOverlay)와 동일 로직. 시간 분할 시도는 음성 싱크가 안 맞아서
+ * 폐기됨 — 같은 자막 안에서 줄바꿈으로만 표시.
  */
 function normalizeText(text: string): string {
   // "/" 기준 분리 → trim → 빈 세그먼트 제거 → \N 결합
@@ -145,7 +146,6 @@ function normalizeText(text: string): string {
     .map((s) => s.trim())
     .filter((s) => s.length > 0)
     .join('\n');
-  // 실제 줄바꿈 → \N (escapeAssText에서도 처리하나 여기서 명시적으로)
   return slashLines;
 }
 

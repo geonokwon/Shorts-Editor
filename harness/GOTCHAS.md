@@ -407,6 +407,21 @@ const cc = totalCs % 100;
 ffmpeg -i input.mp4 -vf "ass=subs.ass:fontsdir=/System/Library/Fonts" output.mp4
 ```
 
+### G-805. libass가 fontsdir의 Bold 폰트를 못 찾는 문제 (Bold=0 + Bold-only 번들)
+**증상**: fontsdir에 Pretendard-Bold.otf를 번들했는데 자막이 시스템 sans-serif로 burn-in됨
+
+**원인**: `Style`의 `Bold=0`(Regular)을 요청하면 libass가 fontsdir에서 "Pretendard Regular"를 찾음.
+번들에 Bold 웨이트만 있으면 매칭 실패 → 시스템 폰트 폴백.
+
+**해결**:
+1. `ass-styles.ts` `buildStyleLine`의 Bold 플래그를 0→1로 변경. 번들된 Bold 웨이트와 일치.
+2. `burnSubtitles`에 `force_style='Fontname=Pretendard\\,Bold=1'` 옵션 추가 (belt-and-suspenders).
+   쉼표는 ffmpeg 필터 구분자이므로 `\\,`로 이스케이프 → libass에는 `,`로 전달.
+3. `-loglevel verbose`로 libass fontselect 메시지를 stderr에 출력해 진단 가능.
+
+**진단 방법**: dev 재시작 후 burn-in 처리 시 Electron 콘솔에서 `[burnSubtitles][libass]` 라인 확인.
+`fontselect: (Pretendard, 400, 0)` 같은 메시지에서 weight/slant 값이 매칭되는지 체크.
+
 ### G-804. ASS highlight 스타일에서 강조 단어 공백 처리
 **증상**: "정말대박이다"에서 "대박" 강조 시 공백 없이 붙어서 나옴
 
