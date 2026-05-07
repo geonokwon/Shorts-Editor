@@ -15,6 +15,7 @@ interface AppShellProps {
 export default function AppShell({ children, rightSlot, bleed }: AppShellProps) {
   const location = useLocation();
   const onProjects = location.pathname.startsWith('/projects');
+  const onKnowledge = location.pathname.startsWith('/knowledge');
   const onSettings = location.pathname.startsWith('/settings');
 
   return (
@@ -43,6 +44,16 @@ export default function AppShell({ children, rightSlot, bleed }: AppShellProps) 
             }`}
           >
             프로젝트
+          </Link>
+          <Link
+            to="/knowledge"
+            className={`px-3 py-1.5 rounded-md text-sm transition-colors ${
+              onKnowledge
+                ? 'text-accent bg-accent/10'
+                : 'text-ink-soft hover:text-ink hover:bg-canvas-soft'
+            }`}
+          >
+            지침
           </Link>
           <Link
             to="/settings"

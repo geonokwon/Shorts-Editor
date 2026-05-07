@@ -26,6 +26,49 @@
 
 ---
 
+## 2026-05-07 - S8 지침(Knowledge) 관리 UI
+
+- 상태: 완료
+- 시작: 2026-05-07
+- 종료: 2026-05-07
+- 마일스톤: S8 (knowledge UI, refactor 후속 — M7과 병렬)
+- worktree: `.claude/worktrees/agent-a91308b117928b77b` (브랜치 `feature/knowledge-ui`)
+- 영향 받은 파일:
+  - 새로 생성:
+    - `src/renderer/src/screens/S8Knowledge.tsx` — 메인 화면 (목록 + 다중선택 + 드롭존 + 모달 오케스트레이션)
+    - `src/renderer/src/components/Modal.tsx` — 재사용 모달 셸 (backdrop + ESC + dirty 가드)
+    - `src/renderer/src/components/Toast.tsx` — 자체 토스트 stack + useToast 훅 (3초 fade)
+    - `src/renderer/src/components/knowledge/KindBadge.tsx` — md/json 종류 뱃지
+    - `src/renderer/src/components/knowledge/KnowledgeRow.tsx` — 파일 한 줄
+    - `src/renderer/src/components/knowledge/KnowledgePreviewModal.tsx` — 미리보기/편집 (Cmd+S, dirty, JSON 검증)
+    - `src/renderer/src/components/knowledge/KnowledgeRenameModal.tsx` — 이름 변경
+    - `src/renderer/src/components/knowledge/KnowledgeDeleteModal.tsx` — 단일/다중 삭제 확인
+    - `src/renderer/src/components/knowledge/KnowledgeOverwriteModal.tsx` — 충돌 시 덮어쓰기/건너뛰기/취소
+    - `src/renderer/src/lib/knowledge.ts` — 파일명/JSON 검증 + 정렬 헬퍼
+  - 수정:
+    - `src/renderer/src/App.tsx` — `/knowledge` 라우트 + `KnowledgeApi` 타입 노출
+    - `src/renderer/src/components/AppShell.tsx` — nav에 "지침" 링크 추가 (활성 상태 처리)
+    - `harness/FEATURE_LIST.md` — "S8 지침 관리" 카테고리 추가, 12개 항목 🟢
+- 작업 내용:
+  - Claude Projects의 "Knowledge" 패널과 동일한 UX로 S8 화면 구현. 사용자는 GUI에서 .md/.json 파일을 추가/이름변경/삭제/편집 가능. 다중 선택 + 일괄 삭제, 드래그앤드롭 업로드, 동일 파일명 충돌 시 덮어쓰기/건너뛰기 선택, 자체 토스트 시스템(라이브러리 X), JSON 본문 저장 시 클라이언트 검증, dirty 상태에서 모달 닫기 시 confirm. AppShell nav에 "지침" 링크 추가해 다른 화면에서 진입 가능.
+  - 디자인 결정: 기존 brass amber 톤 유지 (S0/S6/S7과 동일 패턴 — `brass-edge`, `card-rise`, `display`, `kr-body/tight`, `mono`). 모달은 `Modal` 셸로 통일해 backdrop/ESC 동작 일관. 토스트는 우상단 stack, 3초 후 자동 사라짐. 마크다운 렌더링은 의도적으로 보류(textarea 편집만) — package.json 변경 회피 + 사용자 원본 보존.
+  - 백엔드 약속 준수: `restoreDefaults` 미존재 → UI에서도 호출 안 함. 클라이언트 검증은 `KNOWLEDGE_NAME_PATTERN` / `KNOWLEDGE_MAX_FILE_BYTES` shared 상수 그대로 사용.
+- 자가 점검:
+  - `npm run typecheck` ✓ (node + web 둘 다)
+  - `npm run build` ✓ (out/ 생성, renderer 53KB CSS / 694KB JS)
+  - 빈 상태 / 로딩 / 에러 / ready 모두 처리. 다중 선택 indeterminate 동작.
+  - 한국어 존댓말 일관 ("...해주세요", "...했습니다", "다시 시도하기").
+- 발견한 이슈:
+  - 없음 (white-listed UI 영역만 수정).
+- 보류:
+  - 마크다운 렌더링 (라이브러리 추가 필요 → ADDITIONAL_DEPS_REQUESTED)
+  - 가상 스크롤 (현재는 사용자 시드 + 본인 추가 ~수십 개 수준이라 불필요)
+- 다음 단계:
+  - M7 검토/수정 화면 (가장 큰 미완 마일스톤)
+  - 또는 M9 처리 파이프라인 / S4 진행 화면
+
+---
+
 ## 2026-05-06 - 지침(Knowledge) 시스템 리팩터
 
 - 상태: 완료
