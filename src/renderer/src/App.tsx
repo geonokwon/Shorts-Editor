@@ -9,11 +9,13 @@ import {
 import type { ElectronApi } from '@shared/types';
 import type { SettingsApi, SettingsSnapshot } from '@shared/settings';
 import type { ProjectsApi } from '@shared/projects';
+import type { KnowledgeApi } from '@shared/knowledge';
 import S0Onboarding from './screens/S0Onboarding';
 import S1Main from './screens/S1Main';
 import S2Analyze from './screens/S2Analyze';
 import S6Projects from './screens/S6Projects';
 import S7Settings from './screens/S7Settings';
+import S8Knowledge from './screens/S8Knowledge';
 import PlaceholderScreen from './screens/PlaceholderScreen';
 import type { AnalysisApi } from './lib/analysis-ipc';
 
@@ -22,6 +24,7 @@ declare global {
     api: ElectronApi & {
       settings: SettingsApi;
       projects: ProjectsApi;
+      knowledge: KnowledgeApi;
       /** 분석 채널은 architect 에이전트가 추가 예정. 없을 수 있음. */
       analysis?: AnalysisApi;
     };
@@ -112,6 +115,7 @@ export default function App() {
         <Route path="/" element={<RootRedirect />} />
         <Route path="/onboarding" element={<S0Onboarding />} />
         <Route path="/settings" element={<S7Settings />} />
+        <Route path="/knowledge" element={<S8Knowledge />} />
         <Route path="/projects" element={<S6Projects />} />
         <Route path="/main" element={<S1Main />} />
         <Route path="/projects/:id/main" element={<S1Main />} />
