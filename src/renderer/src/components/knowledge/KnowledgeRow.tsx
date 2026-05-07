@@ -40,10 +40,22 @@ export default function KnowledgeRow({
               ? 'delay-4'
               : 'delay-5';
 
+  const handleRowKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.target !== e.currentTarget) return; // 자식 요소 키 입력은 무시
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onOpen(file);
+    }
+  };
+
   return (
     <li className={`card-rise ${delayClass}`}>
       <div
-        className={`group flex items-center gap-4 rounded-lg border bg-canvas-soft px-4 py-3 transition-colors ${
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpen(file)}
+        onKeyDown={handleRowKeyDown}
+        className={`group flex items-center gap-4 rounded-lg border bg-canvas-soft px-4 py-3 transition-colors cursor-pointer ${
           selected
             ? 'border-accent/60 bg-accent/5'
             : 'border-line-soft hover:border-line hover:bg-canvas-raised'
@@ -63,12 +75,8 @@ export default function KnowledgeRow({
           />
         </label>
 
-        {/* 본문 — 클릭 시 미리보기 */}
-        <button
-          type="button"
-          onClick={() => onOpen(file)}
-          className="flex flex-1 items-center gap-3 min-w-0 text-left focus:outline-none"
-        >
+        {/* 본문 (시각용, click은 부모가 처리) */}
+        <div className="flex flex-1 items-center gap-3 min-w-0 pointer-events-none">
           <KindBadge kind={file.kind} />
           <span
             className="truncate font-mono text-sm text-ink group-hover:text-accent transition-colors"
@@ -82,7 +90,7 @@ export default function KnowledgeRow({
           <span className="ml-auto hidden md:inline text-[11px] text-ink-faint kr-tight">
             {humanizeRelative(file.modifiedAt)}
           </span>
-        </button>
+        </div>
 
         {/* 액션 — stopPropagation */}
         <div

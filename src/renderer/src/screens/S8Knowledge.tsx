@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type DragEvent,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { KnowledgeFile } from '@shared/knowledge';
 import AppShell from '../components/AppShell';
 import ToastStack, { useToast } from '../components/Toast';
@@ -34,6 +35,7 @@ interface PendingUpload {
 }
 
 export default function S8Knowledge() {
+  const navigate = useNavigate();
   const [state, setState] = useState<LoadState>({ phase: 'loading' });
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sortKey, setSortKey] = useState<SortKey>('modifiedAt');
@@ -309,6 +311,17 @@ export default function S8Knowledge() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) navigate(-1);
+                else navigate('/');
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-canvas-raised border border-line hover:border-accent hover:text-accent text-sm text-ink kr-tight"
+            >
+              <span className="text-base leading-none">←</span>
+              <span>뒤로</span>
+            </button>
             <button
               type="button"
               onClick={() => void handleOpenFolder()}

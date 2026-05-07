@@ -15,12 +15,35 @@ import { formatBytes, formatDuration } from '../lib/time';
 import { getAnalysisApi } from '../lib/analysis-ipc';
 
 const VIDEO_EXTS = ['mp4', 'mov', 'mkv', 'webm'] as const;
+const DROPPED_FILE_KEY = 'shorts.s1.dropped-file';
 
 interface DroppedFile {
   path: string;
   name: string;
   size: number;
   duration: number;
+}
+
+// 페이지 이동 (지침/설정 갔다 와도) 영상 드롭 상태 보존
+function readPersistedFile(): DroppedFile | null {
+  try {
+    const raw = sessionStorage.getItem(DROPPED_FILE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DroppedFile;
+    if (typeof parsed.path !== 'string' || !parsed.path) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistFile(file: DroppedFile | null): void {
+  try {
+    if (file) sessionStorage.setItem(DROPPED_FILE_KEY, JSON.stringify(file));
+    else sessionStorage.removeItem(DROPPED_FILE_KEY);
+  } catch {
+    // ignore quota/private mode errors
+  }
 }
 
 /**
@@ -43,12 +66,21 @@ export default function S1Main() {
   const { id } = useParams<{ id?: string }>();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [file, setFile] = useState<DroppedFile | null>(null);
+  // 신규 모드일 때 sessionStorage에서 복원. 재진입(:id)은 useEffect에서 별도 prefill.
+  const [file, setFile] = useState<DroppedFile | null>(() =>
+    id ? null : readPersistedFile(),
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reentryName, setReentryName] = useState<string | null>(null);
   const [knowledgeFiles, setKnowledgeFiles] = useState<KnowledgeFile[]>([]);
   const [knowledgeLoading, setKnowledgeLoading] = useState(true);
+
+  // 신규 모드에서 file 변경되면 sessionStorage 동기화
+  useEffect(() => {
+    if (id) return; // 재진입은 보존 대상 아님
+    persistFile(file);
+  }, [file, id]);
 
   // 첨부 지침 로드 + 페이지 포커스 시 새로고침
   const loadKnowledge = useCallback(async (): Promise<void> => {
@@ -171,6 +203,7 @@ export default function S1Main() {
         setSubmitting(false);
         return;
       }
+      persistFile(null); // 분석 시작했으니 신규 모드의 임시 보존본 정리
       navigate(`/projects/${projectId}/analyze`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '알 수 없는 오류');
