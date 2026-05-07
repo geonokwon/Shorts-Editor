@@ -9,6 +9,7 @@
  */
 
 import fs from 'fs/promises';
+import type { Subtitle } from '@shared/analysis';
 import {
   EMPHASIS_COLOR,
   POSITION_PARAMS,
@@ -16,16 +17,6 @@ import {
   buildStyleLine,
   getDefaultFont,
 } from './ass-styles.js';
-
-// shared/types.ts의 Subtitle — 순환 참조 없이 인라인 타입 사용
-// (shared는 renderer에서도 import하므로 import path 중복 회피)
-interface Subtitle {
-  start: number;
-  end: number;
-  text: string;
-  emphasis?: string[];
-  position: 'top' | 'center' | 'bottom';
-}
 
 // 단어별 타이밍 정보 (카라오케 전용, Gemini가 제공 시 사용)
 // export: buildKaraokeText()의 파라미터 타입으로 외부 노출
@@ -144,38 +135,84 @@ function buildEventsSection(subtitles: Subtitle[], style: SubtitleStyle): string
 }
 
 /**
+ * 사용자 텍스트 정규화: "/" → ASS 줄바꿈(\N), 실제 줄바꿈도 \N으로 통일.
+ * 미리보기(SubtitleOverlay)의 text.split('/').map(s=>s.trim()).filter(s=>s.length>0) 과 동일 로직.
+ */
+function normalizeText(text: string): string {
+  // "/" 기준 분리 → trim → 빈 세그먼트 제거 → \N 결합
+  const slashLines = text
+    .split('/')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .join('\n');
+  // 실제 줄바꿈 → \N (escapeAssText에서도 처리하나 여기서 명시적으로)
+  return slashLines;
+}
+
+/**
  * 자막 1개 → Dialogue 라인 1개 이상.
  *
  * - simple: Dialogue 1줄
  * - highlight: emphasis 단어에 \c 색상 오버라이드 삽입. Dialogue 1줄.
  * - karaoke: \k 태그로 단어별 타이밍. 단어별 타이밍 없으면 전체에 단일 \k 폴백.
+ *
+ * per-subtitle 오버라이드 (인라인 태그):
+ * - fontSize  → {\fs<n>}
+ * - x+y 둘 다 set → {\an7\pos(x,y)}  (an7 = top-left anchor)
+ * - emphasis  → style 무관하게 buildHighlightText 통해 \c 삽입
  */
 function buildEventLines(sub: Subtitle, style: SubtitleStyle): string[] {
   const startTime = secondsToAssTime(sub.start);
   const endTime = secondsToAssTime(sub.end);
   const styleName = `Default_${sub.position}`;
   const durationCs = Math.round((sub.end - sub.start) * 100);
+  const normalizedText = normalizeText(sub.text);
+  const hasEmphasis = (sub.emphasis ?? []).length > 0;
 
+  // 스타일별 텍스트 처리 — emphasis가 있으면 style 무관하게 buildHighlightText 사용
   let text: string;
 
   switch (style) {
     case 'simple':
-      text = escapeAssText(sub.text);
+      text = hasEmphasis
+        ? buildHighlightText(normalizedText, sub.emphasis ?? [])
+        : escapeAssText(normalizedText);
       break;
 
     case 'highlight':
-      text = buildHighlightText(sub.text, sub.emphasis ?? []);
+      text = buildHighlightText(normalizedText, sub.emphasis ?? []);
       break;
 
     case 'karaoke':
       // Gemini는 현재 단어별 타이밍을 반환하지 않으므로
       // 전체 라인을 하나의 \k 태그로 감싸는 폴백 사용.
       // 추후 WordTiming[] 타입 필드가 생기면 buildKaraokeText()로 교체.
-      text = buildKaraokeFallback(sub.text, durationCs);
+      // emphasis가 있으면 색상도 적용
+      text = hasEmphasis
+        ? buildKaraokeFallback(normalizedText, durationCs, sub.emphasis ?? [])
+        : buildKaraokeFallback(normalizedText, durationCs);
       break;
   }
 
-  const dialogue = buildDialogueLine(startTime, endTime, styleName, text);
+  // per-subtitle 인라인 태그 prefix 조립
+  let prefix = '';
+
+  // 위치 오버라이드: x와 y가 둘 다 있을 때만 \pos 적용
+  // \an7 = alignment 7(top-left anchor) → \pos의 x,y가 left/top 좌상단 기준
+  // 좌표계: 미리보기 px(preview area 기준) → 출력(1080×1920) px — 현재 1:1 매핑
+  // 한계: 미리보기 aspect-video 컨테이너 크기가 출력 해상도와 비율만 같고
+  //       실제 px scale은 화면 크기에 따라 다르므로 정확히 1:1은 아님.
+  //       향후 previewWidth→outputWidth 스케일 팩터 도입 필요.
+  if (typeof sub.x === 'number' && typeof sub.y === 'number') {
+    prefix += `{\\an7\\pos(${Math.round(sub.x)},${Math.round(sub.y)})}`;
+  }
+
+  // 폰트 크기 오버라이드
+  if (typeof sub.fontSize === 'number') {
+    prefix += `{\\fs${sub.fontSize}}`;
+  }
+
+  const dialogue = buildDialogueLine(startTime, endTime, styleName, prefix + text);
   return [dialogue];
 }
 
@@ -217,9 +254,13 @@ function buildHighlightText(text: string, emphasis: string[]): string {
  * \k<duration_cs>: duration_cs 동안 해당 텍스트가 활성화됨.
  * 실제 카라오케 효과(색상 sweep)를 원하면 \kf(sweep) 또는 \ko(outline) 사용 가능.
  * 현재는 \k (basic) 사용.
+ * emphasis가 있으면 buildHighlightText로 색상도 병행 적용.
  */
-function buildKaraokeFallback(text: string, durationCs: number): string {
-  return `{\\k${durationCs}}${escapeAssText(text)}`;
+function buildKaraokeFallback(text: string, durationCs: number, emphasis: string[] = []): string {
+  const body = emphasis.length > 0
+    ? buildHighlightText(text, emphasis)
+    : escapeAssText(text);
+  return `{\\k${durationCs}}${body}`;
 }
 
 /**

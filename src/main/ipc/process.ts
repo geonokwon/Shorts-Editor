@@ -10,44 +10,18 @@ import {
   type ProcessProgressEvent,
   type ProcessResultOf,
 } from '@shared/process-ipc';
+import {
+  runProcess,
+  cancelProcess,
+  type ProcessEmitter,
+} from '../services/process-pipeline';
 
 /**
- * process-pipeline 서비스 시그니처 — video-engineer가
- * `src/main/services/process-pipeline.ts`에 작성. 분석 파이프라인과 동일한
- * Emitter/RunOptions 패턴을 따른다고 가정.
- *
- * 모듈이 아직 없을 수도 있어 lazy require로 로드. 모듈 누락 시 한국어 에러로 응답.
+ * process-pipeline 모듈은 정적 import — electron-vite/Rollup이 번들에 포함시킴.
+ * (옛 lazy require 방식은 빌드 타임 정적 분석을 통과 못 해서
+ * `out/main/index.js` 런타임에 "Cannot find module" 발생)
  */
-export interface ProcessPipelineEmitter {
-  progress: (e: ProcessProgressEvent) => void;
-  complete: (e: ProcessCompleteEvent) => void;
-  error: (e: ProcessErrorEvent) => void;
-}
-
-export interface RunProcessOptions {
-  emitter: ProcessPipelineEmitter;
-}
-
-interface ProcessPipelineModule {
-  runProcess: (
-    projectId: string,
-    options: RunProcessOptions,
-  ) => Promise<void>;
-  cancelProcess: (projectId: string) => { cancelled: boolean };
-}
-
-/**
- * lazy require — video-engineer가 process-pipeline.ts를 아직 안 만들었어도
- * IPC 등록 자체는 성공하고, 실제 호출 시점에만 모듈을 찾는다.
- */
-function loadPipeline(): ProcessPipelineModule {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const mod = require('../services/process-pipeline') as Partial<ProcessPipelineModule>;
-  if (typeof mod.runProcess !== 'function' || typeof mod.cancelProcess !== 'function') {
-    throw new Error('처리 파이프라인이 아직 구현되지 않았습니다.');
-  }
-  return mod as ProcessPipelineModule;
-}
+export type ProcessPipelineEmitter = ProcessEmitter;
 
 const StartInputSchema = z.object({ projectId: z.string().min(1) });
 const CancelInputSchema = z.object({ projectId: z.string().min(1) });
@@ -111,7 +85,6 @@ export function registerProcessHandlers(): void {
     if (!parsed.success) {
       throw new Error('projectId가 필요합니다.');
     }
-    const { runProcess } = loadPipeline();
     const emitter = buildEmitterFor(sender);
     // 의도적으로 await 하지 않음 — 즉시 invoke 응답을 돌려주고
     // 파이프라인은 백그라운드에서 진행되며 이벤트로 결과를 전달.
@@ -124,7 +97,6 @@ export function registerProcessHandlers(): void {
     if (!parsed.success) {
       throw new Error('projectId가 필요합니다.');
     }
-    const { cancelProcess } = loadPipeline();
     return cancelProcess(parsed.data.projectId);
   });
 }
